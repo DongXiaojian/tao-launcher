@@ -74,7 +74,7 @@
 |---|---|---|---|---|
 | M0-01 | 仓库/workspace：git init、`.gitignore`、根 `Cargo.toml`、`pnpm-workspace.yaml`、`rust-toolchain.toml` | 0.5d | — | `cargo metadata`、`pnpm install` 成功 |
 | M0-02 | Tauri v2 + Vue 3 + TS + Vite 脚手架，放到 `apps/desktop`；锁定版本 | 0.5d | M0-01 | `pnpm tauri dev` 打开窗口；HMR 正常 |
-| M0-03 | CI 基线：fmt / clippy / cargo test / 前端 lint+test+build | 0.5d | M0-02 | main 分支 CI 绿 |
+| M0-03 | CI 基线：fmt / clippy / cargo test / 前端 lint+test+build | 0.5d | M0-02 | master 分支 CI 绿 |
 | M0-04 | 设计 token 与界面壳：CSS variables、明暗主题、面板骨架、i18n 脚手架 | 1d | M0-02 | 与设计稿 token 一致；键盘焦点可见 |
 | M0-05 | 窗口/热键 spike：隐藏预热、⌥Space、show/hide、活动屏幕定位、焦点快照/恢复 | 1.5d | M0-02 | 100 次 show/hide 无泄漏；关闭回原应用 |
 | M0-06 | NSPanel/IME spike：非激活面板、全屏 Space、中文候选窗、composition 行为 | 1.5d | M0-05 | Safari/Xcode/VS Code/全屏视频通过；无 Space 切换 |
@@ -280,7 +280,7 @@ M5-01 更新 / M5-02 签名 ─────────────────�
 - 每个 PR：变更说明、测试方式、截图/录屏（UI）、风险/回滚点。
 - 文档随代码更新；架构/插件协议变更需更新本目录并记录在 ADR。
 - 版本：`0.x.y` 预发布；beta 用 `0.x.y-beta.N`；发布 tag `v0.x.y`。
-- 发布分支保护；`main` 始终可构建。
+- 发布分支保护；`master` 始终可构建。
 
 ---
 
