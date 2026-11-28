@@ -105,4 +105,4 @@ pnpm --filter @tao/desktop build
 
 ## 许可证
 
-TBD（在开始公开分发前确定）。
+本项目采用 [Apache License 2.0](LICENSE)。Copyright 2026 DongXiaojian。

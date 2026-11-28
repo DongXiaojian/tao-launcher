@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Tao — a macOS launcher"
 authors = ["Tao"]
 edition = "2024"
+license = "Apache-2.0"
 
 [lib]
 # The `_lib` suffix keeps the lib name unique from the `tao` binary.
