@@ -1,0 +1,10 @@
+# Development mirror for restricted networks.
+# Remove this file if you prefer direct crates.io access or a different mirror.
+[source.crates-io]
+replace-with = "rsproxy-sparse"
+
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"
+
+[net]
+git-fetch-with-cli = true
