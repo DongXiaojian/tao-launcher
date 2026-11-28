@@ -1,0 +1,169 @@
+# Tao 实现状态
+
+- 更新：2026-11-28
+- 当前形态：可运行的 macOS 启动器 MVP（未签名、未公证、未发布）
+- 编译：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、前端 `pnpm --filter @tao/desktop build` 通过
+
+---
+
+## 1. 已完成
+
+### 工程与基建
+
+- [x] monorepo：`apps/desktop` + `crates/*` + `plugins/*`
+- [x] Tauri v2 + Vue 3 + TypeScript + Vite + pnpm
+- [x] workspace Cargo / pnpm / rust-toolchain
+- [x] CI 基线 `.github/workflows/ci.yml`
+- [x] Tao 应用图标（824 网格）与菜单栏 template 图标
+- [x] `.cargo/config.toml` rsproxy 开发镜像（可移除）
+
+### macOS 宿主
+
+- [x] 无 Dock（`LSUIElement` + ActivationPolicy::Accessory）
+- [x] `⌥Space` 全局热键；`⌥⇧V` 打开剪贴板历史
+- [x] 预热隐藏窗口；`TAO_DEV_SHOW=1` 调试直达
+- [x] NSPanel 非激活面板（`tauri-nspanel` 2.1.1）
+  - nonactivatingPanel、canBecomeKey、Status level
+  - canJoinAllSpaces + fullScreenAuxiliary
+  - hidesOnDeactivate(false)
+- [x] 每块屏幕独立记忆面板位置：无记录时活动屏幕顶部居中（16% 屏高），拖动后本次运行内保持
+- [x] 显示前记录前台 pid；显式关闭时恢复焦点
+- [x] 失焦收起（开发模式可跳过）
+- [x] 菜单栏：打开 Tao / 剪贴板历史 / 重新索引应用 / 退出
+- [x] 单实例：第二次启动唤起已有面板
+
+### 搜索与执行
+
+- [x] 应用索引：常见目录 + 外置卷 `Applications` + Launch Services 数据库 + Spotlight 应用索引
+- [x] 启动扫描 + 后台每 20 分钟自动重扫；旧应用图标保留，新应用在主线程补图标
+- [x] Finder 单独保留；隐藏 `/System/Library/CoreServices` 其他后台 agent（Dock、SystemUIServer 等）
+- [x] 隐藏 `/System/Library`、`/Library`（除 Applications）、`/usr`、`/private` 和 `~/Library` 中的系统内部 App
+- [x] 过滤 `.app` 内部 helper / framework / XPC 子 App
+- [x] Info.plist 缺失时以 `.app` 文件名兜底（如 `/Applications/微信读书.app` 为 alias/无 Contents）
+- [x] 中文文件名优先；读取 `zh-Hans.lproj/InfoPlist.strings` 本地化名称
+- [x] 英文名 / 显示名 / bundle 名作为别名，支持中英文混合搜索
+- [x] bundle id / 真实路径去重、拼音全拼/首字母
+- [x] 真实应用图标（NSWorkspace → 36px PNG data URL，主线程生成）
+- [x] 应用行不展示 bundle id；应用图标 20px
+- [x] 文件结果用后缀徽标（`md` / `json` / `png` 等）替代通用文件图标
+- [x] 统一搜索结果（应用 / 命令 / 文件 / 剪贴板 / 插件）
+- [x] 模糊/前缀/拼音排序 + frecency + 最近使用
+- [x] `mdfind` 文件搜索（250ms 超时、异步、打开文件）
+- [x] 文件结果过滤系统内部路径（`~/Library`、隐藏目录、`node_modules`、`.app`/照片图库等包内部）
+- [x] 保留 iCloud Drive 与 `~/Library/CloudStorage` 用户文件，分别显示为 `iCloud Drive/…`、`CloudStorage/…`
+- [x] 文件路径用 `~/…` 缩写显示，不暴露完整用户目录
+- [x] `>` / `＞` 命令前缀；`⌘/` 切换 Scope
+- [x] 内置命令：重新索引应用、退出 Tao
+- [x] 应用启动、文件打开、面板收起
+- [x] SQLite（WAL）持久化：
+  - `app_usage` 使用次数/最近使用
+  - `clipboard_items` 剪贴板文本历史
+  - `plugin_storage` 插件 storage
+- [x] 数据库文件权限 0600
+
+### 剪贴板
+
+- [x] NSPasteboard changeCount 轮询（350ms）
+- [x] 过滤 concealed / transient / auto-generated 类型
+- [x] 连续去重、30 天 / 500 条上限
+- [x] 剪贴板历史搜索与 Scope
+- [x] `↵` 尝试粘贴：
+  - 辅助功能已授权 + 非 Secure Input → 隐藏面板后向目标 pid 发送 `⌘V`
+  - 未授权 / Secure Input / 无目标 → 只复制到剪贴板（降级）
+- [ ] 图片/文件剪贴板项
+- [ ] 暂停/清空/保留期设置 UI
+- [ ] 粘贴失败提示（独立 HUD 尚未实现）
+
+### 插件（M3 最小切片）
+
+- [x] `plugin.json` 加载、entry HTML、路径校验
+- [x] 示例插件 `plugins/examples/json-format`
+- [x] 面板内 iframe（sandbox allow-scripts）
+- [x] MessageChannel 握手
+- [x] 插件 storage get/set（SQLite）
+- [x] 插件结果进入统一搜索
+- [x] 返回按钮 / 插件 Esc → 返回搜索
+- [x] 面板隐藏时卸载插件
+- [x] 插件入口自动聚焦
+- [ ] `.tao` 安装/卸载、签名、市场
+- [ ] 权限弹窗（clipboard/network/openExternal）
+- [ ] 自定义协议 + CSP + 资源隔离
+- [ ] 插件 UI 壳的完整错误/超时/熔断
+- [ ] 进程插件
+
+### 文档
+
+- [x] 技术架构、插件规范、实施计划、构建发布、测试 QA
+- [x] M0 spike 记录
+- [x] 视觉/交互方案（HTML）
+
+---
+
+## 2. 未完成（按优先级）
+
+### 发布必需
+
+1. 插件安装/卸载与启用/禁用 UI
+2. 插件权限模型（至少 clipboard/网络/外链）与撤销
+3. 完整的人工 QA 矩阵（IME、全屏、多屏、焦点、权限、粘贴）
+4. 签名 + 公证 + DMG + Updater
+5. 设置界面（热键、权限、自启、剪贴板保留期、插件）
+6. 发布级日志/诊断/崩溃处理
+
+### 产品完整度
+
+7. 剪贴板图片/文件、暂停/清空/保留期 UI
+8. 文件搜索的取消/流式结果（当前一次返回）
+9. App 图标扫描优化（当前主线程逐个大图标，启动有成本）
+10. 可访问性审计与 VoiceOver 验证
+11. 中英双语完整文案
+12. 插件市场「万物」
+
+---
+
+## 3. 已知限制
+
+- **未签名/未公证**：只能本机开发运行，不能直接分发。
+- **插件为最小切片**：HTML 通过 `srcdoc` 内联加载；没有自定义协议/CSP，只开放 storage；插件包不能安装。
+- **剪贴板仅文本**：图片/文件项未实现；粘贴依赖辅助功能权限，未授权时静默降级为复制。
+- **文件搜索**：仅 `mdfind -name`，搜索 `$HOME`；250ms 超时；没有流式结果。
+- **应用图标**：主线程为索引中的每个应用生成图标，应用多时启动有成本；后台重索引时图标为空。
+- **完整应用清单依赖系统数据源**：Launch Services 使用私有 `_LSCopyAllApplicationURLs`（动态解析，失败不影响启动），Spotlight 关闭或排除目录时可能漏 App；文件系统常见目录扫描作为兜底。因此“所有应用”是覆盖系统已知/可见应用的实用保证，不是绝对保证。
+- **应用索引不落盘**：当前每次启动内存扫描，未使用架构文档中的 SQLite 索引缓存。
+- **内容过滤默认开启**：系统内部 App、`~/Library` 文件、隐藏目录、依赖目录和包内部文件不会出现在结果中；暂无「显示系统内容」开关。
+- **无设置界面**：热键、自启、权限状态、插件管理暂无 UI。
+- **无自动更新**：Tauri Updater 未接入。
+- **rsproxy 镜像**：项目级 `.cargo/config.toml` 指向第三方镜像；发布前可删除或替换。
+
+---
+
+## 4. 手动验证步骤
+
+```bash
+cd /path/to/tao-launcher
+pnpm install
+TAO_DEV_SHOW=1 pnpm dev
+```
+
+1. 面板应出现在屏幕顶部居中；Dock 中无 Tao。
+2. 从搜索栏空白处或底栏拖动面板到屏幕三；Esc 关闭后再次唤起，面板应停留在拖动后的位置。
+3. 输入 `saf` → 应出现 Safari；`wx` 应能匹配微信（如已安装）。
+4. 输入 `微信读书` / `wxds` → 应出现 `/Applications/微信读书.app`；若该路径是 alias 或没有 `Contents/Info.plist`，仍应按文件名建立索引。
+5. 输入一个不在 `/Applications` 的应用名（外置卷、Setapp、非标准目录）→ 应通过 Launch Services / Spotlight 找回。
+6. 输入 `json` → 出现「JSON 格式化」插件；回车进入；格式化/压缩；Esc 返回。
+7. 复制一段文本 → `⌥⇧V` 或托盘「剪贴板历史」；回车应尝试粘贴，失败时内容已复制。
+8. 按 `Esc` 关闭面板，焦点应回到原应用。
+9. 输入文件名（如 `tao-design-spec`）→ 文件结果；回车打开；副标题应显示 `~/…`，不是完整 `/Users/...` 路径。
+10. 搜索 `indexeddb` 等 Chrome 内部文件名 → 不应出现 `~/Library/Application Support/...` 内部结果；用户 `~/Downloads`、`~/Documents`、项目目录中的文件仍应出现。
+11. 应用列表不应出现 Dock、SystemUIServer、loginwindow 等后台 agent；Finder、终端、系统设置仍可搜索。
+12. 后台刷新：用 `TAO_INDEX_REFRESH_SECS=10` 启动，安装/删除一个测试 App，等待 10 秒后应用清单和底部应用数应自动更新；再次打开面板会重新执行当前搜索，新应用应可见；刷新时不应阻塞面板。
+
+---
+
+## 5. 后续顺序建议
+
+1. 用真实 IME/全屏/多屏跑一遍 M0 未验证项，修 NSPanel/IME。
+2. 补插件安装/权限/错误态，再扩展 clipboard/网络 API。
+3. 接设置界面 + 自启 + 剪贴板保留期。
+4. 签名/公证/Updater + 全量 QA。
+5. 市场与进程插件。

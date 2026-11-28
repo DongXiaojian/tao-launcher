@@ -1,0 +1,11 @@
+{
+  "name": "tao",
+  "private": true,
+  "packageManager": "pnpm@9.15.1",
+  "scripts": {
+    "dev": "pnpm --filter @tao/desktop tauri dev",
+    "build": "pnpm --filter @tao/desktop tauri build",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test"
+  }
+}

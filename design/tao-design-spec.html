@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tao · 界面与交互设计提案</title>
+<style>
+/* ============================================================
+   Tao Design Spec — single-file document
+   Palette: ink / paper / vermilion
+   ============================================================ */
+:root{
+  --paper:#F5F0E6;
+  --paper-2:#EDE6D8;
+  --surface:#FBF7EF;
+  --ink:#1B1C1E;
+  --muted:#6F6A60;
+  --faint:#969084;
+  --line:#DED5C4;
+  --line-soft:#E9E2D4;
+  --accent:#C8472F;
+  --accent-ink:#8E2E1D;
+  --accent-soft:#F1DAD2;
+  --moss:#4F7F5F;
+  --amber:#A9772F;
+  --serif:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --shadow:0 24px 70px rgba(27,28,30,.12);
+  --radius:16px;
+}
+[data-theme="dark"]{
+  --paper:#101114;
+  --paper-2:#16181C;
+  --surface:#17181C;
+  --ink:#F2EDE4;
+  --muted:#9A958B;
+  --faint:#6F6A60;
+  --line:#2A2C31;
+  --line-soft:#22242A;
+  --accent:#E0604A;
+  --accent-ink:#F08A76;
+  --accent-soft:rgba(224,96,74,.15);
+  --moss:#7FB08C;
+  --amber:#D3A45E;
+  --shadow:0 24px 70px rgba(0,0,0,.42);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.75;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(980px 560px at 88% -8%, rgba(200,71,47,.075), transparent 62%),
+    radial-gradient(720px 460px at -6% 34%, rgba(27,28,30,.045), transparent 62%);
+}
+[data-theme="dark"] body::before{
+  background:
+    radial-gradient(980px 560px at 88% -8%, rgba(224,96,74,.10), transparent 62%),
+    radial-gradient(720px 460px at -6% 34%, rgba(255,255,255,.035), transparent 62%);
+}
+a{color:inherit}
+::selection{background:var(--accent-soft);color:var(--ink)}
+
+.layout{position:relative;z-index:1;display:grid;grid-template-columns:236px minmax(0,1fr)}
+
+/* ---------- sidebar ---------- */
+.side{
+  position:sticky;top:0;height:100vh;
+  display:flex;flex-direction:column;gap:34px;
+  padding:30px 22px 24px;
+  border-right:1px solid var(--line);
+  background:var(--paper);
+}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand-mark{width:32px;height:32px;flex:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.18))}
+.brand strong{display:block;font-family:var(--serif);font-size:17px;line-height:1.1;letter-spacing:.02em;font-weight:600;color:var(--ink)}
+.brand .b-sub{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{
+  display:flex;align-items:baseline;gap:10px;
+  padding:7px 8px;border-radius:7px;
+  text-decoration:none;color:var(--muted);font-size:12.5px;
+  transition:background .15s ease,color .15s ease;
+}
+.nav a:hover{background:var(--paper-2);color:var(--ink)}
+.nav a b{font-family:var(--mono);font-size:9.5px;font-weight:400;color:var(--accent);min-width:16px;letter-spacing:.04em}
+.side-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:18px;border-top:1px solid var(--line-soft)}
+.side-foot span{font-family:var(--mono);font-size:9.5px;color:var(--faint);letter-spacing:.06em}
+#themeToggle{
+  appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);
+  font-family:var(--sans);font-size:10.5px;padding:5px 9px;border-radius:999px;cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background .15s ease;
+}
+#themeToggle:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* ---------- page ---------- */
+.page{max-width:1120px;margin:0 auto;padding:0 64px 120px}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:0 0 14px}
+.display{font-family:var(--serif);font-weight:600;letter-spacing:-.02em;line-height:1.04;margin:0}
+.lead{font-size:16px;line-height:1.95;color:var(--muted);margin:0}
+.lead strong{color:var(--ink);font-weight:600}
+.accent{color:var(--accent)}
+.serif{font-family:var(--serif)}
+
+/* hero */
+.hero{
+  display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);
+  gap:58px;align-items:center;
+  padding:86px 0 74px;border-bottom:1px solid var(--line);
+}
+.hero h1{font-size:clamp(48px,6.2vw,78px)}
+.hero .lead{margin-top:26px;max-width:520px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:30px}
+.chips span{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--line);border-radius:999px;
+  padding:5px 10px;font-family:var(--mono);font-size:9.5px;
+  letter-spacing:.06em;color:var(--muted);background:color-mix(in srgb,var(--surface) 55%,transparent);
+}
+.chips i{width:5px;height:5px;border-radius:50%;background:var(--accent);display:inline-block}
+.hero-art{display:flex;flex-direction:column;gap:14px}
+.icon-card{
+  position:relative;overflow:hidden;
+  border-radius:30px;background:#131419;
+  padding:34px;display:grid;place-items:center;
+  box-shadow:0 34px 90px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.icon-card::before{
+  content:"";position:absolute;inset:-30%;
+  background:radial-gradient(circle at 30% 20%,rgba(224,96,74,.16),transparent 55%);
+  pointer-events:none;
+}
+.icon-card .app-icon-xl{width:min(100%,300px);height:auto;position:relative;z-index:1;filter:drop-shadow(0 18px 28px rgba(0,0,0,.35))}
+.art-caption{display:flex;justify-content:space-between;gap:16px;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--faint);text-transform:uppercase}
+.art-caption em{font-family:var(--serif);font-style:normal;font-size:12px;letter-spacing:.04em;color:var(--muted);text-transform:none}
+
+/* sections */
+.sec{padding-top:92px}
+.sec + .sec{border-top:1px solid var(--line-soft);margin-top:92px}
+.sec-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,360px);gap:44px;align-items:end;margin-bottom:34px}
+.sec-head h2{font-family:var(--serif);font-weight:600;font-size:clamp(30px,3.5vw,42px);line-height:1.22;letter-spacing:-.015em;margin:0}
+.sec-note{margin:0;font-size:12.5px;line-height:1.85;color:var(--muted);border-left:1px solid var(--line);padding-left:18px}
+.prose{max-width:720px}
+.prose p{margin:0 0 18px}
+.blockquote{
+  margin:34px 0 0;padding:4px 0 4px 24px;border-left:2px solid var(--accent);
+  font-family:var(--serif);font-size:23px;line-height:1.8;letter-spacing:.01em;
+}
+.blockquote small{display:block;font-family:var(--sans);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-top:10px}
+
+/* philosophy map */
+.map-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:40px}
+.map-card{border-top:1px solid var(--line);padding-top:18px;min-height:170px}
+.map-card .hanzi{font-family:var(--serif);font-size:42px;line-height:1;color:var(--ink);font-weight:600}
+.map-card .hanzi.result{font-size:28px;letter-spacing:.02em}
+.map-label{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:16px 0 7px}
+.map-text{font-size:12px;line-height:1.8;color:var(--muted);margin:0}
+
+/* principles */
+.principles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px}
+.principle{padding:26px 0 30px;border-top:1px solid var(--line)}
+.principle .no{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;color:var(--accent)}
+.principle h3{font-family:var(--serif);font-size:21px;font-weight:600;margin:12px 0 9px;letter-spacing:.01em}
+.principle p{margin:0;font-size:13px;line-height:1.85;color:var(--muted);max-width:430px}
+
+/* generic blocks */
+.panel-note{
+  border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 70%,transparent);
+  border-radius:12px;padding:18px 20px;font-size:12.5px;line-height:1.85;color:var(--muted);
+}
+.panel-note b{color:var(--ink)}
+.callout-warn{border-color:color-mix(in srgb,var(--amber) 45%,var(--line));background:color-mix(in srgb,var(--amber) 7%,var(--surface))}
+
+/* ---------- product mockup stage ---------- */
+.stage-wrap{margin-top:30px}
+.stage{
+  position:relative;overflow:hidden;
+  border-radius:22px;padding:20px 26px 46px;
+  background:
+    radial-gradient(900px 520px at 24% -10%,#2B2E37 0%,transparent 58%),
+    radial-gradient(700px 420px at 100% 110%,#24201F 0%,transparent 55%),
+    linear-gradient(155deg,#1A1C22 0%,#0E0F12 72%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.055),0 30px 70px rgba(27,28,30,.18);
+}
+.stage::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(600px 260px at 50% 0%,rgba(255,255,255,.045),transparent 70%);
+}
+.menubar{
+  position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  color:#868B95;font-size:10px;letter-spacing:.04em;padding:2px 6px 22px;
+}
+.menubar .left,.menubar .right{display:flex;align-items:center;gap:16px}
+.menubar .tray-tao{display:inline-flex;align-items:center;gap:6px;color:#B7B1A6}
+.menubar .tray-tao svg{width:13px;height:13px}
+.menubar .sep{width:1px;height:9px;background:rgba(255,255,255,.14)}
+.launcher{
+  position:relative;z-index:2;
+  width:min(100%,760px);margin:0 auto;
+  background:#181A1F;border:1px solid rgba(255,255,255,.09);
+  border-radius:16px;overflow:hidden;color:#F2EDE4;
+  box-shadow:0 42px 110px rgba(0,0,0,.58),0 4px 18px rgba(0,0,0,.35);
+  font-family:var(--sans);
+}
+.l-bar{display:flex;align-items:center;gap:12px;padding:15px 18px 14px;border-bottom:1px solid rgba(255,255,255,.075)}
+.l-bar>.lens{width:18px;height:18px;color:#8E8980;flex:none}
+.l-ph{flex:1;min-width:0;font-size:16.5px;color:#918C82;letter-spacing:.01em}
+.l-scope{
+  display:inline-flex;align-items:center;gap:7px;flex:none;
+  padding:5px 9px;border:1px solid rgba(255,255,255,.11);border-radius:999px;
+  background:rgba(255,255,255,.035);font-size:10.5px;color:#B7B1A6;
+}
+.l-scope svg{width:11px;height:11px;color:#8E8980}
+.l-list{padding:6px 0}
+.l-row{
+  display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:12px;
+  min-height:49px;padding:7px 18px;border-left:2px solid transparent;
+}
+.ti,.lens,.l-scope svg,.plugin-head .back,.plugin-head .pi svg,.type-item svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.l-row .ti{width:17px;height:17px;color:#8E8980}
+.l-row.sel{background:rgba(224,96,74,.115);border-left-color:#E0604A}
+.l-row.sel .ti{color:#E0604A}
+.l-main{min-width:0}
+.l-title{font-size:13px;font-weight:500;color:#F2EDE4;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-sub{font-size:10.5px;color:#8C877D;line-height:1.4;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-right{display:flex;align-items:center;gap:12px;flex:none}
+.l-type{font-size:10px;color:#8C877D;letter-spacing:.03em}
+.l-key{
+  font-size:9.5px;color:#B9B3A8;white-space:nowrap;
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);
+  border-radius:5px;padding:2px 5px;
+}
+.l-key.pri{color:#F0B9AC;border-color:rgba(224,96,74,.32);background:rgba(224,96,74,.10)}
+.l-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:9px 18px;border-top:1px solid rgba(255,255,255,.075);
+  background:rgba(0,0,0,.16);font-size:10px;color:#8C877D;
+}
+.l-keys{display:flex;flex-wrap:wrap;align-items:center;gap:13px}
+.l-keys span{display:inline-flex;align-items:center;gap:5px}
+.l-foot kbd{
+  font-family:var(--sans);font-size:9px;line-height:1;padding:3px 4px;border-radius:4px;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#D7D1C6;
+}
+
+/* anatomy + spec tables */
+.anatomy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 34px;margin:26px 0 0;padding:0;list-style:none}
+.anatomy li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:11px;font-size:12px;line-height:1.75;color:var(--muted)}
+.anatomy b{color:var(--ink);font-weight:600}
+.num-badge{
+  width:21px;height:21px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:#FBF7EF;font-family:var(--mono);font-size:9px;line-height:1;
+}
+.spec-table{width:100%;border-collapse:collapse;margin-top:26px;font-size:12px}
+.spec-table th,.spec-table td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line-soft)}
+.spec-table th{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:400;border-bottom-color:var(--line)}
+.spec-table td:first-child{color:var(--ink);font-weight:500;white-space:nowrap;width:150px}
+.spec-table td{color:var(--muted);line-height:1.7}
+.spec-table code,.mono{font-family:var(--mono);font-size:.9em;background:var(--paper-2);border-radius:4px;padding:1px 4px;color:var(--ink)}
+[data-theme="dark"] .spec-table code,[data-theme="dark"] .mono{background:#22242A}
+
+/* split mockup (preview) */
+.launcher.wide{width:min(100%,860px)}
+.l-split{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr)}
+.l-results{border-right:1px solid rgba(255,255,255,.075)}
+.l-preview{padding:18px 20px;min-width:0}
+.l-preview .p-eyebrow{font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;color:#8C877D;text-transform:uppercase;margin-bottom:10px}
+.l-preview h4{font-size:13px;margin:0 0 3px;font-weight:500;color:#F2EDE4}
+.l-preview .p-path{font-family:var(--mono);font-size:9.5px;color:#8C877D;margin-bottom:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-preview .p-meta{display:flex;gap:14px;font-size:9.5px;color:#8C877D;padding-bottom:13px;border-bottom:1px solid rgba(255,255,255,.075);margin-bottom:13px}
+.l-preview .p-body{font-family:var(--mono);font-size:9.5px;line-height:1.85;color:#B9B3A8;white-space:pre-wrap}
+.l-preview .p-body .hl{color:#F0B9AC}
+
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:30px}
+.flow.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.flow-step{
+  position:relative;border:1px solid var(--line);border-radius:12px;
+  padding:15px 14px 16px;background:color-mix(in srgb,var(--surface) 58%,transparent);
+}
+.flow-step .f-no{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--accent)}
+.flow-step h4{font-size:12.5px;margin:8px 0 5px;color:var(--ink);font-weight:600}
+.flow-step p{margin:0;font-size:10.5px;line-height:1.7;color:var(--muted)}
+.flow-step::after{
+  content:"→";position:absolute;right:-11px;top:50%;transform:translateY(-50%);
+  color:var(--faint);font-size:12px;z-index:1;
+}
+.flow-step:last-child::after{display:none}
+.escape-stack{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:24px}
+.escape-stack .pill{
+  border:1px solid var(--line);border-radius:999px;padding:5px 11px;
+  font-size:11px;color:var(--muted);background:var(--surface);
+}
+.escape-stack .pill.now{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.escape-stack .arr{color:var(--faint);font-size:11px}
+.keymap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin-top:28px}
+.km-row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:12px}
+.km-row .keys{display:flex;gap:4px;flex-wrap:wrap}
+.km-row .keys kbd{
+  font-family:var(--mono);font-size:10px;line-height:1;padding:4px 6px;border-radius:4px;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
+}
+.km-row span{color:var(--muted);line-height:1.6}
+
+/* super panel mockup */
+.doc-stage{
+  position:relative;overflow:hidden;border-radius:22px;margin-top:28px;
+  background:
+    radial-gradient(820px 420px at 18% 0%,rgba(200,71,47,.08),transparent 60%),
+    linear-gradient(150deg,#F8F3E9 0%,#EDE4D3 100%);
+  box-shadow:inset 0 0 0 1px rgba(27,28,30,.07),0 26px 60px rgba(27,28,30,.12);
+  padding:46px 52px 70px;min-height:390px;
+}
+.doc-sheet{max-width:520px;color:#37342F;font-family:var(--serif);font-size:15px;line-height:2.05}
+.doc-sheet .d-kicker{font-family:var(--sans);font-size:9px;letter-spacing:.18em;color:#8A7E6A;text-transform:uppercase;margin-bottom:18px}
+.doc-sheet p{margin:0 0 14px}
+.doc-sheet mark{background:rgba(200,71,47,.16);color:#2B2925;padding:1px 2px;border-radius:2px}
+.cursor{position:absolute;left:52%;top:46%;width:15px;height:24px;color:#1B1C1E;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2))}
+.super-panel{
+  position:absolute;right:54px;top:96px;width:300px;
+  background:#181A1F;border:1px solid rgba(255,255,255,.09);border-radius:14px;
+  color:#F2EDE4;box-shadow:0 34px 80px rgba(20,20,22,.35);overflow:hidden;
+  font-family:var(--sans);
+}
+.super-head{padding:13px 15px 11px;border-bottom:1px solid rgba(255,255,255,.075);font-family:var(--serif);font-size:11.5px;color:#B9B3A8;line-height:1.6}
+.super-head span{display:block;font-family:var(--mono);font-size:8px;letter-spacing:.14em;color:#807B72;text-transform:uppercase;margin-top:5px}
+.super-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 15px;font-size:11.5px;color:#D7D1C6;border-left:2px solid transparent}
+.super-item.sel{background:rgba(224,96,74,.115);border-left-color:#E0604A}
+.super-item .s-type{font-size:9.5px;color:#8C877D}
+.super-item .l-key{font-size:9px}
+
+/* plugin mockup */
+.plugin-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.075)}
+.plugin-head .back{width:15px;height:15px;color:#8C877D}
+.plugin-head .pi{width:20px;height:20px;border-radius:5px;background:rgba(224,96,74,.16);display:grid;place-items:center;color:#F0B9AC}
+.plugin-head .pi svg{width:12px;height:12px}
+.plugin-head strong{font-size:12px;font-weight:500;color:#F2EDE4}
+.plugin-head .meta{margin-left:auto;font-size:9.5px;color:#8C877D}
+.plugin-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:15px 16px 18px}
+.code-card{border:1px solid rgba(255,255,255,.08);border-radius:9px;background:rgba(255,255,255,.025);overflow:hidden}
+.code-card .c-head{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.06);font-family:var(--mono);font-size:8px;letter-spacing:.12em;color:#8C877D;text-transform:uppercase}
+.code-card pre{margin:0;padding:10px;font-family:var(--mono);font-size:9px;line-height:1.8;color:#B9B3A8;white-space:pre-wrap;min-height:118px}
+.code-card pre .k{color:#F0B9AC}
+.code-card pre .s{color:#A8C6A4}
+.plugin-foot{display:flex;justify-content:space-between;gap:12px;padding:9px 16px;border-top:1px solid rgba(255,255,255,.075);background:rgba(0,0,0,.16);font-size:9.5px;color:#8C877D}
+.plugin-foot .l-keys{gap:12px}
+
+/* state diagram */
+.diagram{
+  margin-top:26px;padding:20px 22px;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface);overflow-x:auto;
+  font-family:var(--mono);font-size:11px;line-height:2;color:var(--muted);white-space:pre;
+}
+.diagram b{color:var(--ink);font-weight:500}
+.diagram em{color:var(--accent);font-style:normal}
+
+/* icon section */
+.concept-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:30px}
+.concept-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);display:flex;flex-direction:column}
+.concept-visual{display:grid;place-items:center;padding:26px;background:var(--paper-2);min-height:220px}
+.concept-visual svg{width:150px;height:150px;filter:drop-shadow(0 16px 24px rgba(0,0,0,.18))}
+.concept-meta{padding:16px 17px 18px;border-top:1px solid var(--line-soft)}
+.concept-meta .c-label{font-family:var(--mono);font-size:9px;letter-spacing:.13em;color:var(--accent);text-transform:uppercase}
+.concept-meta h3{font-family:var(--serif);font-size:17px;margin:7px 0 6px;font-weight:600}
+.concept-meta p{margin:0;font-size:11.5px;line-height:1.75;color:var(--muted)}
+.concept-meta .c-risk{margin-top:9px;padding-top:9px;border-top:1px solid var(--line-soft);font-size:10.5px;color:var(--faint)}
+.concept-card.chosen{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));box-shadow:0 0 0 3px var(--accent-soft)}
+.concept-card.chosen .concept-meta .c-label::after{content:" · 推荐";color:var(--accent)}
+.size-strip{display:flex;align-items:flex-end;gap:26px;margin-top:26px;padding:20px 22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);flex-wrap:wrap}
+.size-item{display:flex;flex-direction:column;align-items:center;gap:9px}
+.size-item svg{filter:drop-shadow(0 6px 10px rgba(0,0,0,.16))}
+.size-item span{font-family:var(--mono);font-size:9px;color:var(--faint)}
+.type-icons{display:flex;flex-wrap:wrap;gap:24px;margin-top:24px;padding:20px 22px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.type-item{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:58px}
+.type-item svg{width:24px;height:24px;color:var(--ink)}
+.type-item span{font-size:10px;color:var(--muted)}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin-top:26px}
+.rule{padding:12px 0;border-bottom:1px solid var(--line-soft);font-size:12px;color:var(--muted);line-height:1.75}
+.rule b{color:var(--ink);font-weight:600}
+
+/* visual system */
+.swatch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:26px}
+.swatch{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.swatch .chip{height:52px}
+.swatch .meta{padding:8px 9px}
+.swatch .meta b{display:block;font-size:10.5px;font-weight:600;color:var(--ink)}
+.swatch .meta span{display:block;font-family:var(--mono);font-size:8.5px;color:var(--faint);margin-top:2px;letter-spacing:.04em}
+.type-spec{display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:start}
+.type-spec .display-sample{font-family:var(--serif);font-size:40px;line-height:1.3;margin:0}
+.type-spec .ui-sample{font-size:14px;color:var(--muted);line-height:1.9;margin:12px 0 0}
+.type-spec .mono-sample{font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:.04em;margin-top:12px}
+.spec-list{margin:0;padding:0;list-style:none}
+.spec-list li{padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:16px}
+.spec-list li b{color:var(--ink);font-weight:500}
+.spec-list li span{font-family:var(--mono);font-size:10px;color:var(--faint);text-align:right}
+
+/* review */
+.review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:30px}
+.review-card{border:1px solid var(--line);border-radius:13px;padding:17px 17px 18px;background:var(--surface)}
+.review-card .role{font-family:var(--mono);font-size:9px;letter-spacing:.13em;color:var(--faint);text-transform:uppercase}
+.review-card h4{font-family:var(--serif);font-size:16px;margin:8px 0 4px;font-weight:600}
+.review-card .verdict{display:inline-block;font-size:9.5px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-top:3px}
+.review-card .verdict.pass{border-color:color-mix(in srgb,var(--moss) 55%,var(--line));color:var(--moss);background:color-mix(in srgb,var(--moss) 8%,transparent)}
+.review-card .verdict.cond{border-color:color-mix(in srgb,var(--amber) 55%,var(--line));color:var(--amber);background:color-mix(in srgb,var(--amber) 8%,transparent)}
+.review-card p{font-size:11px;line-height:1.75;color:var(--muted);margin:11px 0 0}
+.finding-table{margin-top:26px}
+.finding-table td:first-child{width:58px}
+.finding-table td:nth-child(2){width:96px;white-space:nowrap}
+.finding-table .tag{display:inline-block;font-family:var(--mono);font-size:8.5px;padding:2px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.finding-table .tag.p0{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.finding-table .tag.p1{border-color:color-mix(in srgb,var(--amber) 55%,var(--line));color:var(--amber)}
+.finding-table .tag.ok{border-color:color-mix(in srgb,var(--moss) 55%,var(--line));color:var(--moss)}
+.open-questions{margin:24px 0 0;padding:0;list-style:none;counter-reset:q}
+.open-questions li{position:relative;padding:11px 0 11px 30px;border-bottom:1px solid var(--line-soft);font-size:12px;line-height:1.8;color:var(--muted)}
+.open-questions li::before{counter-increment:q;content:"Q" counter(q);position:absolute;left:0;top:12px;font-family:var(--mono);font-size:9px;color:var(--accent);letter-spacing:.04em}
+
+/* footer */
+.doc-footer{margin-top:96px;padding-top:26px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;font-size:10.5px;color:var(--faint)}
+.doc-footer .f-brand{display:flex;align-items:center;gap:9px;font-family:var(--serif);font-size:14px;color:var(--ink)}
+.doc-footer .f-brand svg{width:18px;height:18px}
+.doc-footer .f-mono{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+
+/* responsive */
+@media (max-width:1000px){
+  .layout{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;align-items:center;gap:22px;padding:14px 22px;border-right:0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .brand{flex:none}
+  .nav{flex-direction:row;overflow-x:auto;gap:2px;flex:1}
+  .nav a{white-space:nowrap}
+  .side-foot{margin:0;border:0;padding:0;flex:none}
+  .page{padding:0 34px 90px}
+  .hero{grid-template-columns:1fr;gap:38px;padding-top:56px}
+  .hero-art{max-width:420px}
+  .map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .map-card:nth-child(5){grid-column:span 2}
+  .flow{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .flow.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .flow:not(.four) .flow-step:nth-child(3)::after{display:none}
+  .flow.four .flow-step:nth-child(2)::after{display:none}
+  .sec-head{grid-template-columns:1fr;gap:18px}
+  .sec-note{border-left:0;padding-left:0}
+}
+@media (max-width:720px){
+  .page{padding:0 20px 70px}
+  .principles,.rules,.keymap,.anatomy{grid-template-columns:1fr}
+  .concept-grid,.review-grid{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .flow-step::after{display:none}
+  .swatch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .type-spec{grid-template-columns:1fr;gap:20px}
+  .launcher{font-size:12px}
+  .l-split{grid-template-columns:1fr}
+  .l-results{border-right:0;border-bottom:1px solid rgba(255,255,255,.075)}
+  .l-type{display:none}
+  .stage{padding:14px 12px 30px}
+  .menubar{padding-bottom:16px}
+  .menubar .left{gap:10px}
+  .doc-stage{padding:30px 24px 54px}
+  .super-panel{position:relative;right:auto;top:auto;margin-top:26px;width:100%}
+  .cursor{display:none}
+  .plugin-body{grid-template-columns:1fr}
+  .size-strip{gap:18px}
+}
+@media print{
+  .side,#themeToggle{display:none}
+  .layout{display:block}
+  .page{max-width:none;padding:0}
+  .sec,.stage,.concept-card{break-inside:avoid}
+  body::before{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- reusable line icons -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6 20.5 20.5"/></symbol>
+    <symbol id="i-app" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 8.5h17"/><circle cx="6.6" cy="6.5" r=".7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-command" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 9l3.4 3L7 15"/><path d="M12.5 15H17"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5V9h5"/><path d="M9 13h6M9 16.5h4"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 14.5h4"/></symbol>
+    <symbol id="i-plugin" viewBox="0 0 24 24"><path d="M5 4h5v3h4V4h5v16H5z"/></symbol>
+    <symbol id="i-caret" viewBox="0 0 24 24"><path d="M8 10l4 4 4-4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4.5l-7.5 7.5L15 19.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="side">
+    <a class="brand" href="#top" aria-label="Tao 设计提案顶部">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 19.5V5.5h12v14" stroke="currentColor" stroke-width="2"/>
+        <path d="M4 5.5h16" stroke="#C8472F" stroke-width="2"/>
+      </svg>
+      <span class="b-text">
+        <strong>Tao</strong>
+        <span class="b-sub">Design Spec · v1.0</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="章节">
+      <a href="#philosophy"><b>01</b>理念与定位</a>
+      <a href="#principles"><b>02</b>设计原则</a>
+      <a href="#interface"><b>03</b>主界面</a>
+      <a href="#flows"><b>04</b>交互流程</a>
+      <a href="#icons"><b>05</b>图标系统</a>
+      <a href="#system"><b>06</b>视觉系统</a>
+      <a href="#review"><b>07</b>评审结论</a>
+    </nav>
+    <div class="side-foot">
+      <span>2026.11</span>
+      <button id="themeToggle" type="button" aria-pressed="false">深色模式</button>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main>
+    <div class="page">
+
+      <!-- HERO -->
+      <header class="hero" id="top">
+        <div class="hero-copy">
+          <p class="eyebrow">Tao — Interface &amp; Flow Specification</p>
+          <h1 class="display">万物<br><span class="accent">由此入</span></h1>
+          <p class="lead">一个热键，一次输入。应用、命令、文件、剪贴板与插件在同一个入口汇合。<strong>Tao 是那个动作：出现、完成、消失。</strong></p>
+          <div class="chips">
+            <span><i></i>macOS first</span>
+            <span>Rust · Tauri v2</span>
+            <span>v1.0 · 2026.11.25</span>
+            <span>3-agent review</span>
+          </div>
+        </div>
+        <div class="hero-art">
+          <div class="icon-card">
+            <svg class="app-icon-xl" viewBox="0 0 1024 1024" aria-label="Tao 应用图标：门 · 一">
+              <defs>
+                <linearGradient id="heroPaper" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#F7F1E5"/><stop offset="1" stop-color="#E6D8C0"/>
+                </linearGradient>
+              </defs>
+              <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#heroPaper)"/>
+              <rect x="108" y="108" width="808" height="808" rx="178" fill="none" stroke="#1A1B1F" stroke-opacity=".07" stroke-width="10"/>
+              <path d="M362 720V340H662V720" fill="none" stroke="#1A1B1F" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M332 340H692" fill="none" stroke="#C8472F" stroke-width="80" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="art-caption">
+            <em>道生一，一生二，二生三，三生万物。</em>
+            <span>THE WAY IN.</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 01 PHILOSOPHY -->
+      <section class="sec" id="philosophy">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow">01 / 理念与定位</p>
+            <h2>入口：出现、完成、消失</h2>
+          </div>
+          <p class="sec-note">「道生一，一生二，二生三，三生万物」是品牌的来处，不是界面的目录。产品真正的不变量只有一个入口与一条回路。</p>
+        </div>
+        <div class="prose">
+          <p class="lead">这句话解释了 Tao 为什么叫 Tao，也解释了它为什么必须克制：一个入口，一次输入，完成一件事就退场。它不解释界面里应该有几个分区，更不能反过来把「二」「三」做成绩效式的 UI 标签。</p>
+          <p class="lead">因此，界面结构按真实意图划分，而不是按数字划分：应用、命令、文件、剪贴板、插件，五类结果进入同一套搜索与排序。品牌叙事留在品牌层；交互只对效率负责。</p>
+        </div>
+
+        <div class="map-grid" aria-label="五类结果">
+          <div class="map-card">
+            <div class="hanzi result">应用</div>
+            <div class="map-label">Open</div>
+            <p class="map-text">打开什么。应用是最高频的意图，冷启动与预热都必须优先。</p>
+          </div>
+          <div class="map-card">
+            <div class="hanzi result">命令</div>
+            <div class="map-label">Act</div>
+            <p class="map-text">做什么。系统命令与工具动作，可用 <code>&gt;</code> 前缀直达。</p>
+          </div>
+          <div class="map-card">
+            <div class="hanzi result">文件</div>
+            <div class="map-label">Find</div>
+            <p class="map-text">找到什么。文件索引后台建立，结果与元数据行内呈现。</p>
+          </div>
+          <div class="map-card">
+            <div class="hanzi result">剪贴板</div>
+            <div class="map-label">Recall</div>
+            <p class="map-text">取回什么。独立热键直达；主操作是粘贴，未授权时降级为复制。</p>
+          </div>
+          <div class="map-card">
+            <div class="hanzi result">插件</div>
+            <div class="map-label">Extend</div>
+            <p class="map-text">延展什么。所有插件都在面板内打开，Esc 即返，不做独立工作台。</p>
+          </div>
+        </div>
+
+        <div class="panel-note" style="margin-top:26px"><b>评审修正：</b>「道 → 一 → 二 → 三 → 万物」不再作为信息架构，只保留为品牌起源；界面不出现「二 / 三」标签。插件不再称「器」，「万物」仅作插件市场页的题字，导航仍叫「插件市场」。</div>
+
+        <blockquote class="blockquote">
+          “工具是个入口，也是这个思想。”
+          <small>Product brief · 2026 · 内部检验：入口，不是工具箱</small>
+        </blockquote>
+      </section>
+
+      <!-- 02 PRINCIPLES -->
+      <section class="sec" id="principles">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow">02 / 设计原则</p>
+            <h2>快、静、有序</h2>
+          </div>
+          <p class="sec-note">当功能与速度冲突时，速度优先；当视觉与专注冲突时，专注优先；当插件与一致性冲突时，一致性优先。</p>
+        </div>
+        <div class="principles">
+          <article class="principle">
+            <div class="no">P—01</div>
+            <h3>一唤即达</h3>
+            <p>热键到首帧 p95 &lt; 80ms；按键到结果更新 p95 &lt; 33ms。窗口预热、结果可取消、动画不阻塞输入。速度是入口的尊严。</p>
+          </article>
+          <article class="principle">
+            <div class="no">P—02</div>
+            <h3>一念一屏</h3>
+            <p>默认只有一行输入和一列结果。操作菜单、插件视图都是第二层，按需出现。任何时候，用户看到的下一步不超过一个。</p>
+          </article>
+          <article class="principle">
+            <div class="no">P—03</div>
+            <h3>用完即走</h3>
+            <p>不抢焦点、不常驻、不弹无关提示。启动成功时静默退场；只有复制这类「没有可见结果」的动作才给 1.2 秒 HUD。隐不等于不可寻：菜单栏保留设置、权限与退出。</p>
+          </article>
+          <article class="principle">
+            <div class="no">P—04</div>
+            <h3>万物有序</h3>
+            <p>插件必须服从同一套搜索、排序与键盘模型。插件是门后的房间，不是另一个桌面；它的复杂留在自己的视图里，不污染入口。</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- 03 INTERFACE -->
+      <section class="sec" id="interface">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow">03 / 主界面</p>
+            <h2>一屏之内，完成一次意图</h2>
+          </div>
+          <p class="sec-note">760 × 520 固定面板。输入行、结果列表、状态栏三段式；v1 单列结果 + 行内元数据，预览延后至 v2。</p>
+        </div>
+
+        <div class="stage-wrap">
+          <div class="stage">
+            <div class="menubar" aria-hidden="true">
+              <div class="left">
+                <span class="tray-tao">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19.5V5.5h12v14"/><path d="M4 5.5h16"/></svg>
+                  Tao
+                </span>
+                <span>文件</span><span>编辑</span><span>显示</span>
+                <span class="sep"></span>
+                <span>周四 09:41</span>
+              </div>
+              <div class="right">
+                <span>本地索引已就绪</span>
+                <span>100%</span>
+              </div>
+            </div>
+
+            <div class="launcher" role="img" aria-label="Tao 主面板示意：搜索框、统一结果列表与快捷键提示">
+              <div class="l-bar">
+                <svg class="lens" aria-hidden="true"><use href="#i-search"/></svg>
+                <div class="l-ph">搜索应用、命令、文件…</div>
+                <div class="l-scope">全部 <svg aria-hidden="true"><use href="#i-caret"/></svg></div>
+              </div>
+              <div class="l-list">
+                <div class="l-row sel">
+                  <svg class="ti" aria-hidden="true"><use href="#i-app"/></svg>
+                  <div class="l-main">
+                    <div class="l-title">Safari</div>
+                    <div class="l-sub">常用 · 浏览器</div>
+                  </div>
+                  <div class="l-right"><span class="l-type">应用</span><span class="l-key pri">↵ 打开</span></div>
+                </div>
+                <div class="l-row">
+                  <svg class="ti" aria-hidden="true"><use href="#i-app"/></svg>
+                  <div class="l-main">
+                    <div class="l-title">Finder</div>
+                    <div class="l-sub">文件管理器</div>
+                  </div>
+                  <div class="l-right"><span class="l-type">应用</span><span class="l-key">↵ 打开</span></div>
+                </div>
+                <div class="l-row">
+                  <svg class="ti" aria-hidden="true"><use href="#i-command"/></svg>
+                  <div class="l-main">
+                    <div class="l-title">在 Finder 中显示当前文件</div>
+                    <div class="l-sub">命令 · 文件操作</div>
+                  </div>
+                  <div class="l-right"><span class="l-type">命令</span><span class="l-key">⌘K</span></div>
+                </div>
+                <div class="l-row">
+                  <svg class="ti" aria-hidden="true"><use href="#i-file"/></svg>
+                  <div class="l-main">
+                    <div class="l-title">design.html</div>
+                    <div class="l-sub">~/workspace/tao/design</div>
+                  </div>
+                  <div class="l-right"><span class="l-type">文件</span><span class="l-key">↵ 打开</span></div>
+                </div>
+                <div class="l-row">
+                  <svg class="ti" aria-hidden="true"><use href="#i-clip"/></svg>
+                  <div class="l-main">
+                    <div class="l-title">“道生一，一生二，二生三，三生万物”</div>
+                    <div class="l-sub">2 分钟前 · 来自 Safari</div>
+                  </div>
+                  <div class="l-right"><span class="l-type">剪贴板</span><span class="l-key">↵ 粘贴</span></div>
+                </div>
+                <div class="l-row">
+                  <svg class="ti" aria-hidden="true"><use href="#i-plugin"/></svg>
+                  <div class="l-main">
+                    <div class="l-title">JSON 格式化</div>
+                    <div class="l-sub">开发者工具 · 已授权剪贴板</div>
+                  </div>
+                  <div class="l-right"><span class="l-type">插件</span><span class="l-key">↵ 进入</span></div>
+                </div>
+              </div>
+              <div class="l-foot">
+                <div class="l-keys">
+                  <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+                  <span><kbd>↵</kbd>打开</span>
+                  <span><kbd>⌘K</kbd>操作</span>
+                  <span><kbd>⌘/</kbd>范围</span>
+                  <span><kbd>esc</kbd>关闭</span>
+                </div>
+                <span>12 项 · 本地索引</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <ul class="anatomy">
+          <li><span class="num-badge">1</span><span><b>唯一输入框。</b>唤起即获得焦点，IME 候选窗不被遮挡；组合输入期间不检索。</span></li>
+          <li><span class="num-badge">2</span><span><b>Scope 胶囊。</b>全部 / 应用 / 命令 / 文件 / 剪贴板 / 插件；点击胶囊或 ⌘/ 打开菜单，⌥⇧V 直接进入剪贴板。</span></li>
+          <li><span class="num-badge">3</span><span><b>统一结果。</b>类型用文字标注，不靠颜色区分；插件结果默认最多 3 条。</span></li>
+          <li><span class="num-badge">4</span><span><b>选中态。</b>8% 朱砂底 + 左侧 2px 竖条；不使用高饱和整行色块。</span></li>
+          <li><span class="num-badge">5</span><span><b>主操作提示。</b>只展示当前结果最重要的一个动作；完整操作在 ⌘K 中。</span></li>
+          <li><span class="num-badge">6</span><span><b>状态栏。</b>左侧最常用的五个键，右侧结果数与索引状态；索引状态可点击检查，不放大而全的说明书。</span></li>
+        </ul>
+
+        <table class="spec-table">
+          <thead><tr><th>规格</th><th>值</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>面板尺寸</td><td>760 × 520 px</td><td>固定；插件视图可申请增高至 680px</td></tr>
+            <tr><td>位置</td><td>活动屏幕顶部居中，可拖动</td><td>无位置记录时距顶 16vh，最小 72px；每块屏幕独立记忆；不切 Space</td></tr>
+            <tr><td>结果行</td><td>48–52 px</td><td>图标 20px，标题 14.5px，副标题 12px</td></tr>
+            <tr><td>行内元数据</td><td>路径 / 时间 / 来源</td><td>v1 不做分栏预览；完整信息在 v2 评估</td></tr>
+            <tr><td>材质</td><td>默认不透明纸 / 墨</td><td>毛玻璃为可选设置，不作为默认</td></tr>
+          </tbody>
+        </table>
+
+        <div class="panel-note" style="margin-top:26px"><b>v1 不做内部分栏预览：</b>440px 列表会截断路径与命令说明，320px 预览的信息量也不足。v1 采用单列结果 + 行内元数据（路径、时间、来源、权限状态）；v2 再评估全宽第二层预览或加宽窗口。插件视图高度按可用区域夹取，最大 680px，不越界。</div>
+
+        <div class="panel-note" style="margin-top:14px"><b>空态与异常：</b>空态只显示最近 / 常用 6 项与功能提示，不放品牌文案；无结果时保留查询并给出 <code>&gt; 命令</code> 与索引检查入口；索引建立中只显示一行状态，不阻塞输入；索引状态可点击。</div>
+      </section>
+
+      <!-- 04 FLOWS -->
+      <section class="sec" id="flows">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow">04 / 交互流程</p>
+            <h2>一次输入，一条回路</h2>
+          </div>
+          <p class="sec-note">流程设计只优化一件事：让「想找什么」到「已经完成」之间的步骤尽可能少，并且每一步都可以用键盘退出。</p>
+        </div>
+        <div class="prose">
+          <p class="lead">所有能力共享同一条主回路：唤起、输入、选择、执行、退场。插件、超级面板、首次启动都是这条回路的分支，而不是平行的第二套系统。</p>
+        </div>
+
+        <h3 class="serif" style="font-size:20px;margin:38px 0 8px">核心回路</h3>
+        <div class="flow">
+          <div class="flow-step">
+            <div class="f-no">01 · 唤起</div>
+            <h4>⌥ Space</h4>
+            <p>预热门窗直接显示；输入框与 IME 立即就绪；空态展示最近 6 项。</p>
+          </div>
+          <div class="flow-step">
+            <div class="f-no">02 · 输入</div>
+            <h4>30ms debounce</h4>
+            <p>应用与命令同步返回；文件、插件异步追加；旧查询立即取消。</p>
+          </div>
+          <div class="flow-step">
+            <div class="f-no">03 · 选择</div>
+            <h4>↑ ↓ / 指针</h4>
+            <p>选中项按 id 保持；指针停下 120ms 后才接管选中，不做双高亮。</p>
+          </div>
+          <div class="flow-step">
+            <div class="f-no">04 · 执行</div>
+            <h4>↵ / ⌘K</h4>
+            <p>↵ 主操作，⌘K 操作菜单，⌘↵ 次操作；失败内联展示，不弹系统框。</p>
+          </div>
+          <div class="flow-step">
+            <div class="f-no">05 · 退场</div>
+            <h4>esc</h4>
+            <p>启动类静默收起；复制类显示 1.2s HUD；焦点回到原应用。</p>
+          </div>
+        </div>
+
+        <h3 class="serif" style="font-size:20px;margin:40px 0 8px">Esc 的层级回退</h3>
+        <p class="lead" style="font-size:13.5px;max-width:720px">Esc 只负责「弹层」，不负责清空输入。层级从深到浅回退，根层才关闭面板；清空查询用 ⌘⌫。输入法组合期间是唯一例外——只取消候选，不触发回退。热键在面板可见时等同关闭；Running 时先回到面板，任务可后台继续或取消。</p>
+        <div class="escape-stack" aria-label="Esc 回退顺序">
+          <span class="pill">操作菜单</span><span class="arr">→</span>
+          <span class="pill">插件视图</span><span class="arr">→</span>
+          <span class="pill">主面板（根层）</span><span class="arr">→</span>
+          <span class="pill now">关闭面板</span>
+        </div>
+
+        <h3 class="serif" style="font-size:20px;margin:40px 0 8px">键盘映射</h3>
+        <div class="keymap">
+          <div class="km-row"><div class="keys"><kbd>⌥</kbd><kbd>Space</kbd></div><span>唤起 / 收起；Running 时先回到面板；冲突可用 ⌘⇧Space 备选</span></div>
+          <div class="km-row"><div class="keys"><kbd>⌘</kbd><kbd>/</kbd></div><span>打开 Scope 菜单（全部 / 应用 / 命令 / 文件 / 剪贴板 / 插件）</span></div>
+          <div class="km-row"><div class="keys"><kbd>&gt;</kbd></div><span>唯一的命令前缀；全角 ＞ 同样识别；插件关键词自然命中</span></div>
+          <div class="km-row"><div class="keys"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>V</kbd></div><span>直接打开剪贴板历史</span></div>
+          <div class="km-row"><div class="keys"><kbd>自定义</kbd></div><span>超级面板：默认关闭，启用时选键（推荐 ⌃⌥Space）；中键为加分项</span></div>
+          <div class="km-row"><div class="keys"><kbd>↑</kbd><kbd>↓</kbd></div><span>选择结果；指针停 120ms 后才接管</span></div>
+          <div class="km-row"><div class="keys"><kbd>↵</kbd></div><span>执行主操作</span></div>
+          <div class="km-row"><div class="keys"><kbd>⌘</kbd><kbd>↵</kbd></div><span>执行次操作（如「在 Finder 中显示」）</span></div>
+          <div class="km-row"><div class="keys"><kbd>⌘</kbd><kbd>K</kbd></div><span>打开当前结果的操作菜单</span></div>
+          <div class="km-row"><div class="keys"><kbd>⌘</kbd><kbd>⌫</kbd></div><span>清空查询（Esc 不再清空）</span></div>
+          <div class="km-row"><div class="keys"><kbd>Esc</kbd></div><span>只弹层；根层关闭面板；组合输入时只取消候选</span></div>
+          <div class="km-row"><div class="keys"><kbd>⌘</kbd><kbd>,</kbd></div><span>设置（热键、权限、插件、索引）</span></div>
+        </div>
+
+        <h3 class="serif" style="font-size:20px;margin:44px 0 8px">超级面板：对「选中的内容」操作</h3>
+        <p class="lead" style="font-size:13.5px;max-width:760px">超级面板默认关闭；首次启用时选择触发键（推荐 ⌃⌥Space），中键作为加分项。在任意应用选中文本后触发，动作列表出现在触发位置附近。它不读取剪贴板来「猜」内容，而是通过辅助功能读取真实的选中文本；读取不到就明确失败。</p>
+
+        <div class="doc-stage" role="img" aria-label="超级面板示意：选中文本后弹出翻译、搜索、复制等动作">
+          <div class="doc-sheet">
+            <div class="d-kicker">Dao De Jing · Chapter 42</div>
+            <p>道生一，一生二，二生三，<mark>三生万物</mark>。</p>
+            <p>万物负阴而抱阳，冲气以为和。</p>
+          </div>
+          <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2.5l7.2 18 2.5-7.3 7.3-2.5L3 2.5z" fill="#1B1C1E" stroke="#F5F0E6" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <div class="super-panel">
+            <div class="super-head">“道生一，一生二，二生三，三生万物”<span>Selected text · Safari</span></div>
+            <div class="super-item sel">翻译为英文 <span class="s-type">插件</span></div>
+            <div class="super-item">用默认浏览器搜索 <span class="s-type">命令</span></div>
+            <div class="super-item">复制为 Markdown <span class="s-type">命令</span></div>
+            <div class="super-item">用 VS Code 打开 <span class="s-type">插件</span></div>
+          </div>
+        </div>
+
+        <div class="flow four" style="margin-top:26px">
+          <div class="flow-step"><div class="f-no">01 · 选中</div><h4>任意应用</h4><p>用户在 Safari、编辑器或终端中选中文本。</p></div>
+          <div class="flow-step"><div class="f-no">02 · 触发</div><h4>自定义 / 中键</h4><p>启用后自定义触发键（推荐 ⌃⌥Space）；动作面板出现在触发位置附近，主面板保持隐藏。</p></div>
+          <div class="flow-step"><div class="f-no">03 · 过滤</div><h4>输入即筛选</h4><p>动作来自已安装插件与系统命令；键盘选择。</p></div>
+          <div class="flow-step"><div class="f-no">04 · 执行</div><h4>↵ 运行</h4><p>HUD 反馈并关闭；失败保留面板并展示原因。</p></div>
+        </div>
+
+        <div class="panel-note callout-warn" style="margin-top:22px"><b>异常分支：</b>无选中文本 → 明确提示后关闭；辅助功能未授权 → 一次性引导，超级面板禁用但主面板不受影响；AX 不支持的应用 → 提供手动复制路径；读取失败 → 提示「复制后重试」，不静默模拟 ⌘C、不覆盖剪贴板；Secure Input 下禁用自动粘贴。</div>
+
+        <h3 class="serif" style="font-size:20px;margin:44px 0 8px">插件：门后的房间</h3>
+        <p class="lead" style="font-size:13.5px;max-width:760px">v1 不开放独立窗口，所有插件 UI 都在面板内，保留入口与返回路径：唯一入口 + Esc 即返。插件可以复杂，但复杂度不能泄漏到搜索层，也不能变成另一个桌面。</p>
+
+        <div class="stage">
+          <div class="launcher" role="img" aria-label="插件视图示意：JSON 格式化插件">
+            <div class="plugin-head">
+              <svg class="back" aria-hidden="true"><use href="#i-back"/></svg>
+              <span class="pi"><svg aria-hidden="true"><use href="#i-plugin"/></svg></span>
+              <strong>JSON 格式化</strong>
+              <span class="meta">插件</span>
+            </div>
+            <div class="plugin-body">
+              <div class="code-card">
+                <div class="c-head"><span>输入</span><span>JSON</span></div>
+                <pre>{
+  <span class="k">"name"</span>: <span class="s">"Tao"</span>,
+  <span class="k">"meaning"</span>: <span class="s">"入口"</span>,
+  <span class="k">"plugin"</span>: <span class="s">"JSON 格式化"</span>
+}</pre>
+              </div>
+              <div class="code-card">
+                <div class="c-head"><span>输出</span><span>Formatted</span></div>
+                <pre>{
+  <span class="k">"name"</span>: <span class="s">"Tao"</span>,
+  <span class="k">"meaning"</span>: <span class="s">"入口"</span>,
+  <span class="k">"plugin"</span>: <span class="s">"JSON 格式化"</span>
+}</pre>
+              </div>
+            </div>
+            <div class="plugin-foot">
+              <div class="l-keys"><span><kbd>⌘↵</kbd>格式化</span><span><kbd>⌘C</kbd>复制结果</span><span><kbd>esc</kbd>返回搜索</span></div>
+              <span>已就绪</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow four" style="margin-top:26px">
+          <div class="flow-step"><div class="f-no">01 · 命中</div><h4>关键词</h4><p>输入插件名或关键词；结果行标注「插件 · ↵ 进入」。</p></div>
+          <div class="flow-step"><div class="f-no">02 · 进入</div><h4>面板内视图</h4><p>v1 不开放独立窗口；带返回箭头与插件名，Esc 返回搜索并保留原查询。</p></div>
+          <div class="flow-step"><div class="f-no">03 · 授权</div><h4>首次使用</h4><p>剪贴板 / 网络 / 文件权限显式询问；允许一次、始终或拒绝。</p></div>
+          <div class="flow-step"><div class="f-no">04 · 异常</div><h4>隔离</h4><p>崩溃 / 超时显示错误卡片，可重启、禁用、查看日志；不连坐主程序。</p></div>
+        </div>
+
+        <div class="panel-note" style="margin-top:22px"><b>v1 非目标：</b>插件工作台、主页、仪表盘、独立插件窗口。插件市场「万物」是发现与安装页，不是第二个桌面；导航仍叫「插件市场」。</div>
+
+        <h3 class="serif" style="font-size:20px;margin:44px 0 8px">首次启动</h3>
+        <div class="flow">
+          <div class="flow-step"><div class="f-no">01 · 欢迎</div><h4>一个热键，开始</h4><p>图标 + 一句平实话；没有仿古文案，没有长引导。</p></div>
+          <div class="flow-step"><div class="f-no">02 · 热键</div><h4>⌥ Space</h4><p>实时冲突检测（含其他启动器 / IDE）；⌘⇧Space 作备选。</p></div>
+          <div class="flow-step"><div class="f-no">03 · 索引</div><h4>应用先行</h4><p>应用前台扫描 &lt; 1.5s；文件索引后台渐进，不阻塞使用。</p></div>
+          <div class="flow-step"><div class="f-no">04 · 菜单栏</div><h4>常驻但不打扰</h4><p>无 Dock 图标；菜单栏提供设置、权限状态、更新与退出。</p></div>
+          <div class="flow-step"><div class="f-no">05 · 就绪</div><h4>三条提示</h4><p>不要求账号，不默认开启遥测；辅助功能等权限按需引导。</p></div>
+        </div>
+
+        <div class="panel-note" style="margin-top:20px"><b>权限不在首启强求：</b>辅助功能只在启用超级面板或首次使用粘贴时请求；完全磁盘访问只在文件搜索需要时引导；授权后自动重检。没有账号，没有遥测。</div>
+
+        <h3 class="serif" style="font-size:20px;margin:44px 0 8px">状态机</h3>
+        <pre class="diagram">             ⌥Space（切换）                 输入
+  <b>Hidden</b> ◀────────────────▶ <b>Visible.Idle</b> ─────────────▶ <b>Searching</b>
+     ▲                              │                            │
+     │ Esc（根层）                  │ ⌘K                         │ ↵
+     │                              ▼                            ▼
+     └────────────────────── <b>Actions（⌘K）</b>            <b>Running</b>
+                                    │                            │
+                                    ▼                            ▼
+                              <b>Plugin.Active</b> ◀──关键词── <em>HUD / Error</em>
+                                    │
+                                    ▼
+                              <b>Plugin.Permission</b>
+
+  Running 中 Esc：回到面板（后台继续 / 取消 / 完成通知）
+  ⌘⌫：清空查询（Esc 不清空）
+  v1 不包含 Preview 状态；预览延后至 v2</pre>
+        <table class="spec-table">
+          <thead><tr><th>状态</th><th>输入焦点</th><th>Esc</th><th>⌥Space</th></tr></thead>
+          <tbody>
+            <tr><td>Hidden</td><td>无</td><td>—</td><td>显示并聚焦</td></tr>
+            <tr><td>Visible.Idle</td><td>输入框</td><td>关闭</td><td>关闭</td></tr>
+            <tr><td>Searching</td><td>输入框</td><td>关闭（不清查询）</td><td>关闭</td></tr>
+            <tr><td>Running</td><td>面板 / 后台</td><td>回到面板，任务继续</td><td>回到面板</td></tr>
+            <tr><td>Plugin.Active</td><td>插件</td><td>返回搜索，保留查询</td><td>关闭（先返回再关闭）</td></tr>
+            <tr><td>Permission</td><td>系统弹窗</td><td>由系统处理</td><td>不响应</td></tr>
+          </tbody>
+        </table>
+        <p class="lead" style="font-size:12.5px;max-width:760px;margin-top:14px">Hidden 时窗口仍存在（预热），不销毁；失焦默认收起，系统模态弹窗期间例外；多屏在活动屏幕出现；全屏应用上以非激活面板显示（NSPanel nonactivatingPanel + canBecomeKey + fullScreenAuxiliary），不触发 Space 切换；关闭后焦点回到原应用；目标应用已退出时回到 Finder。</p>
+
+        <h3 class="serif" style="font-size:20px;margin:44px 0 8px">权限与降级矩阵</h3>
+        <table class="spec-table">
+          <thead><tr><th>能力</th><th>所需权限</th><th>拒绝 / 不可用时</th></tr></thead>
+          <tbody>
+            <tr><td>应用 / 命令启动</td><td>无</td><td>始终可用</td></tr>
+            <tr><td>文件搜索 / 预览</td><td>完全磁盘访问（TCC）</td><td>仅搜索可访问目录；引导开启；不阻塞应用与命令</td></tr>
+            <tr><td>超级面板</td><td>辅助功能</td><td>关闭该功能并引导；绝不静默模拟 ⌘C</td></tr>
+            <tr><td>粘贴到前台应用</td><td>辅助功能 + 目标 App 快照</td><td>降级为复制到剪贴板；Secure Input 下禁用粘贴</td></tr>
+            <tr><td>插件自动化</td><td>自动化 / 插件权限</td><td>动作失败并给出错误码；可随时撤销</td></tr>
+            <tr><td>全局热键 / 中键触发</td><td>登录项 / 输入监控（如系统要求）</td><td>提示冲突或授权；提供备用组合</td></tr>
+          </tbody>
+        </table>
+        <div class="panel-note" style="margin-top:14px">权限按需请求，不在首启强求；设置页常显状态，并可深链到系统设置。授权后自动重检，不需要重启应用。</div>
+
+        <h3 class="serif" style="font-size:20px;margin:44px 0 8px">边界与异常</h3>
+        <table class="spec-table">
+          <thead><tr><th>场景</th><th>处理</th></tr></thead>
+          <tbody>
+            <tr><td>输入法组合中</td><td>不触发搜索与 Enter；Esc 只取消组合；候选窗不被面板遮挡。</td></tr>
+            <tr><td>无结果</td><td>保留查询，给出 `&gt; 命令` 与索引检查入口；不自动改写查询。</td></tr>
+            <tr><td>索引未就绪</td><td>应用结果先可用；文件搜索显示「索引建立中」，输入不阻塞。</td></tr>
+            <tr><td>插件崩溃 / 超时</td><td>隔离错误卡片，可重启 / 禁用 / 查看日志；主程序不受影响。</td></tr>
+            <tr><td>长任务</td><td>插件视图内联进度与取消；不阻塞主面板输入。</td></tr>
+            <tr><td>离线</td><td>网络类插件明确提示离线；本地检索与命令不依赖网络。</td></tr>
+            <tr><td>辅助功能未授权</td><td>超级面板禁用并引导；主面板正常；绝不静默模拟 ⌘C。</td></tr>
+            <tr><td>剪贴板隐私</td><td>过滤 concealed / transient / 密码管理器类型；支持排除指定应用。</td></tr>
+            <tr><td>热键冲突</td><td>首次设置与设置页检测，给出替代组合；不静默占用。</td></tr>
+            <tr><td>多屏 / 全屏</td><td>活动屏幕出现；非激活面板；不切 Space；关闭恢复原焦点。</td></tr>
+            <tr><td>焦点丢失</td><td>默认收起；权限弹窗、系统对话框期间保持。</td></tr>
+            <tr><td>插件权限变化</td><td>设置页可随时撤销；能力失效时插件收到明确错误码。</td></tr>
+            <tr><td>热键重入 / Running</td><td>热键可见时关闭；Running 时先回到面板，任务可后台继续或取消。</td></tr>
+            <tr><td>Secure Input</td><td>自动粘贴禁用，只能复制；不尝试模拟按键。</td></tr>
+            <tr><td>剪贴板图片 / 大内容</td><td>默认复制；支持暂停记录、清空、保留期；密码类内容过滤。</td></tr>
+            <tr><td>权限运行中撤销</td><td>该能力立即失效并提示；其他结果不受影响。</td></tr>
+            <tr><td>更新后 TCC 失效</td><td>检测并引导重新授权；不静默失败。</td></tr>
+          </tbody>
+        </table>
+
+        <div class="panel-note" style="margin-top:22px"><b>后续待办（不进入 P1）：</b>16px 光学图标母版；剪贴板图片 / 文件 / 暂停 / 清空 / 保留期；索引重建与外置盘；插件安装 / 更新 / 卸载 / 崩溃循环 /「允许一次」语义；离线插件市场；后台完成通知；多屏热插拔；菜单栏与自启设置。</div>
+      </section>
+
+      <!-- 05 ICONS -->
+      <section class="sec" id="icons">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow">05 / 图标系统</p>
+            <h2>一个符号，三种尺寸</h2>
+          </div>
+          <p class="sec-note">应用图标的第一验收标准不是「有文化」，而是 16px 下仍然成立。所有概念都必须通过小尺寸测试。</p>
+        </div>
+        <div class="prose">
+          <p class="lead">三个方向分别代表：「一生万物」的分流、「入口」的门、以及「道」的印章。评审结论已经明确：A 的第一读是向左箭头，C 只适合品牌物料；主图标选 B，并把「一」从门内圆点提升为朱砂门楣。</p>
+        </div>
+
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+          <defs>
+            <linearGradient id="iconABg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#1D1F25"/><stop offset="1" stop-color="#101115"/>
+            </linearGradient>
+            <radialGradient id="iconAGlow" cx="28%" cy="16%" r="82%">
+              <stop offset="0" stop-color="#FFFFFF" stop-opacity=".08"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="iconBBg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F7F1E5"/><stop offset="1" stop-color="#E6D8C0"/>
+            </linearGradient>
+            <linearGradient id="iconCBg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#C24B34"/><stop offset="1" stop-color="#A63825"/>
+            </linearGradient>
+            <symbol id="icon-tao-a" viewBox="0 0 1024 1024">
+              <rect width="1024" height="1024" rx="228" fill="url(#iconABg)"/>
+              <rect width="1024" height="1024" rx="228" fill="url(#iconAGlow)"/>
+              <rect x="8" y="8" width="1008" height="1008" rx="220" fill="none" stroke="#FFFFFF" stroke-opacity=".06" stroke-width="16"/>
+              <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M238 512H452" stroke="#C8472F" stroke-width="64"/>
+                <path d="M452 512 760 334" stroke="#F2EDE4" stroke-width="64"/>
+                <path d="M452 512H796" stroke="#F2EDE4" stroke-width="64"/>
+                <path d="M452 512 760 690" stroke="#F2EDE4" stroke-width="64"/>
+              </g>
+            </symbol>
+            <symbol id="icon-tao-b" viewBox="0 0 1024 1024">
+              <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#iconBBg)"/>
+              <rect x="108" y="108" width="808" height="808" rx="178" fill="none" stroke="#1A1B1F" stroke-opacity=".07" stroke-width="10"/>
+              <path d="M362 720V340H662V720" fill="none" stroke="#1A1B1F" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M332 340H692" fill="none" stroke="#C8472F" stroke-width="80" stroke-linecap="round"/>
+            </symbol>
+            <symbol id="icon-tao-c" viewBox="0 0 1024 1024">
+              <rect width="1024" height="1024" rx="228" fill="url(#iconCBg)"/>
+              <rect x="132" y="132" width="760" height="760" rx="52" fill="none" stroke="#F6EEDF" stroke-opacity=".28" stroke-width="20"/>
+              <text x="512" y="512" text-anchor="middle" dominant-baseline="central" fill="#F6EEDF" font-family="Songti SC, STSong, serif" font-size="560" font-weight="600">道</text>
+            </symbol>
+          </defs>
+        </svg>
+
+        <div class="concept-grid">
+          <article class="concept-card">
+            <div class="concept-visual"><svg viewBox="0 0 1024 1024" role="img" aria-label="概念 A：分流（辅助图形）"><use href="#icon-tao-a"/></svg></div>
+            <div class="concept-meta">
+              <div class="c-label">Concept A · 辅助图形</div>
+              <h3>分流 · 一生三</h3>
+              <p>朱砂一笔进入，在节点分成三道暖白。评审判定第一读是向左箭头，方向语义与「进入」相反，不能作主图标；旋转 90°（主干在下、三叉向上）后，可作为插件市场「万物」与启动画面的辅助图形。</p>
+              <div class="c-risk">不进应用图标；16px 不成立。</div>
+            </div>
+          </article>
+          <article class="concept-card chosen">
+            <div class="concept-visual"><svg viewBox="0 0 1024 1024" role="img" aria-label="概念 B：门 · 一（主图标）"><use href="#icon-tao-b"/></svg></div>
+            <div class="concept-meta">
+              <div class="c-label">Concept B · 主图标</div>
+              <h3>门 · 一</h3>
+              <p>暖纸底、墨色双柱、朱砂门楣。门是入口，横梁是「一」；取消门内圆点，避免 16px 丢失。门楣略出挑，小尺寸仍读「门 + 一」。</p>
+              <div class="c-risk">风险：门形常见；差异化来自纸 / 墨 / 朱砂的场与色，以及 16px 光学母版。</div>
+            </div>
+          </article>
+          <article class="concept-card">
+            <div class="concept-visual"><svg viewBox="0 0 1024 1024" role="img" aria-label="概念 C：道印（已否决）"><use href="#icon-tao-c"/></svg></div>
+            <div class="concept-meta">
+              <div class="c-label">Concept C · 已否决为主图标</div>
+              <h3>道印 · 印章</h3>
+              <p>印章与汉字字形属于「封缄」语义，与「开启的门」相反；大面积朱砂底也违反强调色规则。仅可作为 ≥128px 的品牌章（启动页 / 水印），且 SVG 文字必须转曲。</p>
+              <div class="c-risk">不进产品 UI；16 / 32px 不可读。</div>
+            </div>
+          </article>
+        </div>
+
+        <h3 class="serif" style="font-size:20px;margin:42px 0 8px">主图标：B / 门 · 一</h3>
+        <p class="lead" style="font-size:13px;max-width:760px">评审结论：A 的第一读是向左箭头，16px 不成立；B 的暖纸 + 墨门 + 朱砂门楣在系统图标中更稀缺。生产规范：macOS 824px 圆角方形 + 100px 边距（超椭圆 ≈185），导出 16 / 32 / 64 / 128 / 256 / 512 / 1024 与 @2x；16px 使用单独的光学母版（去装饰、加粗、放大门体）。</p>
+        <div class="size-strip">
+          <div class="size-item"><svg width="128" height="128" viewBox="0 0 1024 1024"><use href="#icon-tao-b"/></svg><span>128 px</span></div>
+          <div class="size-item"><svg width="64" height="64" viewBox="0 0 1024 1024"><use href="#icon-tao-b"/></svg><span>64 px</span></div>
+          <div class="size-item"><svg width="32" height="32" viewBox="0 0 1024 1024"><use href="#icon-tao-b"/></svg><span>32 px</span></div>
+          <div class="size-item"><svg width="16" height="16" viewBox="0 0 1024 1024"><use href="#icon-tao-b"/></svg><span>16 px</span></div>
+          <div class="size-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink)"><path d="M6 19.5V5.5h12v14"/><path d="M4 5.5h16"/></svg><span>菜单栏 template</span></div>
+          <div style="flex:1;min-width:240px;font-size:11.5px;line-height:1.8;color:var(--muted)">验收：16 / 32 / 64 / 128 / 512 全部可辨识；浅色、深色、彩色壁纸均有足够对比；16px 不依赖朱砂点；菜单栏只用纯黑 alpha template，不携带品牌色。</div>
+        </div>
+
+        <h3 class="serif" style="font-size:20px;margin:42px 0 8px">类型图标</h3>
+        <div class="type-icons">
+          <div class="type-item"><svg aria-hidden="true"><use href="#i-app"/></svg><span>应用</span></div>
+          <div class="type-item"><svg aria-hidden="true"><use href="#i-command"/></svg><span>命令</span></div>
+          <div class="type-item"><svg aria-hidden="true"><use href="#i-file"/></svg><span>文件</span></div>
+          <div class="type-item"><svg aria-hidden="true"><use href="#i-clip"/></svg><span>剪贴板</span></div>
+          <div class="type-item"><svg aria-hidden="true"><use href="#i-plugin"/></svg><span>插件</span></div>
+        </div>
+        <p class="lead" style="font-size:12px;margin-top:12px;max-width:760px">生产环境中，应用与文件行使用真实图标 / Quick Look 缩略图；线型类型图标只用于命令、剪贴板与兜底。插件图标以「插槽 / 方器」表示，不再使用六角螺母或拼图。</p>
+
+        <h3 class="serif" style="font-size:20px;margin:42px 0 8px">图标规则</h3>
+        <div class="rules">
+          <div class="rule"><b>按效果禁止文字与印章。</b>应用图标不使用汉字字形、印章构图或大面积朱砂底作为主识别。C 仅在 ≥128px 品牌物料中可选，不进产品 UI；文字必须转曲。</div>
+          <div class="rule"><b>一个品牌色，两个 token。</b>图标内朱砂只有 #C8472F（纸底）与 #E0604A（墨底）；不出现第三个红，暖白与墨承担结构。</div>
+          <div class="rule"><b>macOS 图标网格。</b>824px 圆角方形 + 100px 边距（超椭圆 ≈185）；导出 16 / 32 / 64 / 128 / 256 / 512 / 1024 与 @2x。菜单栏用纯黑 alpha template，无朱砂。</div>
+          <div class="rule"><b>应用 / 文件用真图标。</b>生产环境使用真实应用图标或 Quick Look 缩略图；线型类型图标只用于命令、剪贴板与兜底。</div>
+          <div class="rule"><b>插件图标克制。</b>1:1，源图 ≥ 128px；运行期强制圆角遮罩 + 1px hairline，安全区 12%；无图用首字母；禁用 / 崩溃灰化。</div>
+          <div class="rule"><b>同明度背景 ≥1.3:1。</b>纸底用墨线、深底用白线；要同时站得住白色 Finder、深色壁纸与彩色照片。</div>
+          <div class="rule"><b>拒绝符号堆砌。</b>不用汉字、印章、太极 / 阴阳鱼、八卦、祥云、云纹、毛笔书法、水墨飞溅；不用渐变光晕或文字承担识别。</div>
+          <div class="rule"><b>小尺寸是硬标准。</b>16px 使用光学母版：加粗、放大门体、去掉内描边与装饰；不靠朱砂点，也不靠渐变。</div>
+        </div>
+      </section>
+
+      <!-- 06 VISUAL SYSTEM -->
+      <section class="sec" id="system">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow">06 / 视觉系统</p>
+            <h2>墨、纸、朱砂</h2>
+          </div>
+          <p class="sec-note">三种材料构成全部视觉语言：纸是表面，墨是内容，朱砂是唯一的强调。除此之外不加第四种颜色。</p>
+        </div>
+
+        <div class="swatch-grid">
+          <div class="swatch"><div class="chip" style="background:#F5F0E6;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)"></div><div class="meta"><b>宣纸 Paper</b><span>#F5F0E6 · light bg</span></div></div>
+          <div class="swatch"><div class="chip" style="background:#FBF7EF;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)"></div><div class="meta"><b>纸面 Surface</b><span>#FBF7EF</span></div></div>
+          <div class="swatch"><div class="chip" style="background:#1B1C1E"></div><div class="meta"><b>墨 Ink</b><span>#1B1C1E</span></div></div>
+          <div class="swatch"><div class="chip" style="background:#C8472F"></div><div class="meta"><b>朱砂 Vermilion</b><span>#C8472F · accent</span></div></div>
+          <div class="swatch"><div class="chip" style="background:#101114"></div><div class="meta"><b>墨夜 Night</b><span>#101114 · dark bg</span></div></div>
+          <div class="swatch"><div class="chip" style="background:#17181C"></div><div class="meta"><b>暗面 Surface</b><span>#17181C</span></div></div>
+          <div class="swatch"><div class="chip" style="background:#F2EDE4;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)"></div><div class="meta"><b>暖白 Paper White</b><span>#F2EDE4 · dark text</span></div></div>
+          <div class="swatch"><div class="chip" style="background:#E0604A"></div><div class="meta"><b>朱砂夜 Vermilion</b><span>#E0604A · dark accent</span></div></div>
+        </div>
+
+        <div class="type-spec" style="margin-top:34px">
+          <div>
+            <p class="display-sample serif">万物由此入</p>
+            <p class="ui-sample">界面文字：SF Pro Text / PingFang SC。输入 20px，结果标题 14.5px，副标题 12px，状态栏 11px。键盘优先的界面，字号宁小勿大，但对比度必须够。</p>
+            <p class="mono-sample">~/workspace/tao/design/design.html · 18 KB · 14:32</p>
+          </div>
+          <ul class="spec-list">
+            <li><b>品牌标题</b><span>Songti SC / STSong</span></li>
+            <li><b>界面字体</b><span>SF Pro Text · PingFang SC</span></li>
+            <li><b>等宽</b><span>SF Mono · 路径 / JSON</span></li>
+            <li><b>间距</b><span>4 / 8 / 12 / 16 / 24 / 32 / 48</span></li>
+            <li><b>圆角</b><span>面板 16 · 行 10 · 键帽 5</span></li>
+            <li><b>唤起动效</b><span>120ms · fade + scale .98→1</span></li>
+            <li><b>关闭动效</b><span>90ms</span></li>
+            <li><b>结果刷新</b><span>即时 · 无逐条动画</span></li>
+            <li><b>材质</b><span>默认不透明；毛玻璃可选</span></li>
+            <li><b>菜单栏</b><span>纯黑 alpha template，无朱砂</span></li>
+            <li><b>图标红</b><span>#C8472F 纸底 / #E0604A 墨底</span></li>
+          </ul>
+        </div>
+
+        <h3 class="serif" style="font-size:20px;margin:42px 0 8px">无障碍与输入法</h3>
+        <div class="rules">
+          <div class="rule"><b>对比度。</b>正文 ≥ 4.5:1，大字 ≥ 3:1；朱砂不作为唯一的信息载体。</div>
+          <div class="rule"><b>全键盘。</b>所有功能可不用鼠标完成；焦点环 2px 朱砂，始终可见。</div>
+          <div class="rule"><b>VoiceOver。</b>结果行读作「Safari，应用，回车打开」；浮层状态变化可被播报。</div>
+          <div class="rule"><b>减弱动态。</b>尊重「减弱动态效果」与「增强对比度」；动效只服务于空间连续性。</div>
+          <div class="rule"><b>输入法。</b>组合输入期间不检索；候选窗不被遮挡；Enter / Esc 行为与系统输入法一致。</div>
+          <div class="rule"><b>缩放。</b>系统显示缩放与 200% 字号下不截断关键操作；结果行可换行。</div>
+        </div>
+      </section>
+
+      <!-- 07 REVIEW -->
+      <section class="sec" id="review">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow">07 / 多 agent 评审</p>
+            <h2>三个独立视角，一次合并</h2>
+          </div>
+          <p class="sec-note">评审只看两件事：流程是否站得住，图标与理念是否自洽。以下结论来自三个独立评审 agent，经合并后回写到本方案。</p>
+        </div>
+        <div class="prose">
+          <p class="lead">三位评审分别从键盘优先交互、图标与视觉、品牌与文化符号三个角度独立阅读草案并查看图标渲染图。P0 为必须在开发前解决的问题，P1 为应改项，P2 为可选优化。</p>
+        </div>
+
+        <div class="review-grid">
+          <article class="review-card">
+            <div class="role">Reviewer 01 · UX Flow</div>
+            <h4>键盘优先交互</h4>
+            <span class="verdict cond">有条件通过</span>
+            <p>主回路成立；阻塞项集中在状态机与权限链：Esc 与热键重入、Running 未定义、缺少 TCC / 自动化权限。建议收敛 Scope 快捷键、延后分栏预览、超级面板默认关闭。</p>
+          </article>
+          <article class="review-card">
+            <div class="role">Reviewer 02 · Icon / Visual</div>
+            <h4>图标与视觉</h4>
+            <span class="verdict cond">有条件通过</span>
+            <p>A 的第一读是向左箭头，16px 会糊成楔形，不能作主图标；B 的纸 / 墨 / 朱砂成立，但需补 macOS 图标网格、16px 光学母版与菜单栏 template。</p>
+          </article>
+          <article class="review-card">
+            <div class="role">Reviewer 03 · Brand / Culture</div>
+            <h4>品牌与理念</h4>
+            <span class="verdict cond">有条件通过</span>
+            <p>「入口」贯穿得成立，但「道生一」作为 IA 方向相反、层级重叠；需去「器」、去空态文艺句、补菜单栏入口，并把 Dao 留在行为里而不是图标里。</p>
+          </article>
+        </div>
+
+        <table class="spec-table finding-table">
+          <thead><tr><th>优先级</th><th>来源</th><th>问题 → 处理</th></tr></thead>
+          <tbody>
+            <tr><td><span class="tag p0">P0</span></td><td>图标 / 品牌</td><td>A 被读成「← 返回」，方向与「进入」相反，32px 仍是箭头、16px 糊成楔形 → 改用 B；朱砂从门内点提升为门楣；A 旋转 90° 仅作插件市场 / 启动画面的辅助图形。</td></tr>
+            <tr><td><span class="tag p0">P0</span></td><td>品牌</td><td>「道 → 一 → 二 → 三 → 万物」作为 IA 方向相反、类别重叠（插件既属三又属万物）→ 只保留为品牌起源；IA 改为五类真实结果；界面不出现数字标签。</td></tr>
+            <tr><td><span class="tag p0">P0</span></td><td>UX</td><td>Esc / 状态机不完整：Running、热键重入、隐藏后重置未定义 → Esc 只弹层；⌘⌫ 清空；热键可见时切换；Running 可后台 / 取消；补状态表。</td></tr>
+            <tr><td><span class="tag p0">P0</span></td><td>UX</td><td>权限与粘贴矛盾：只列辅助功能，缺完全磁盘访问 / 自动化 / Secure Input → 增加权限-降级矩阵；未授权 ↵ = 复制；Secure Input 禁止自动粘贴。</td></tr>
+            <tr><td><span class="tag p1">P1</span></td><td>UX</td><td>内部分栏预览 440 / 320 会截断，插件 680px 可能越界 → v1 单列 + 行内元数据；预览延后 v2；插件高度按可用区域夹取。</td></tr>
+            <tr><td><span class="tag p1">P1</span></td><td>UX</td><td>Scope 三重入口、⌘1–6 不可发现 → 删除数字键；胶囊菜单 + ⌘/ + 单一 <code>&gt;</code> 前缀 + ⌥⇧V；快捷键只出现在胶囊与快捷键页。</td></tr>
+            <tr><td><span class="tag p1">P1</span></td><td>UX / 品牌</td><td>超级面板默认触发易误触、触控板无中键、权限只在首启引导一次 → 默认关闭；启用时选键（推荐 ⌃⌥Space）；按需授权、设置页常显状态；中键作加分项。</td></tr>
+            <tr><td><span class="tag p1">P1</span></td><td>品牌</td><td>插件独立窗口 + 「器」命名让「入口」失守 → v1 禁独立窗口，插件 UI 留在面板内；UI 只叫「插件」；「万物」只作市场页题字。</td></tr>
+            <tr><td><span class="tag p1">P1</span></td><td>品牌</td><td>空态文艺句、「道隐无形」误引、无 Dock 且无菜单栏入口 → 删空态句；原则改「用完即走」；补菜单栏 template 与设置 / 退出入口。</td></tr>
+            <tr><td><span class="tag p1">P1</span></td><td>图标视觉</td><td>B 的朱砂点在 16px 仅 1.8px、描边偏细、未按 macOS 网格 → 去点；母版 stroke 80；824px 圆角方形 + 100px 边距；16px 光学母版；菜单栏纯黑 template。</td></tr>
+            <tr><td><span class="tag p2">P2</span></td><td>图标视觉 / 品牌</td><td>插件六角螺母在 20px 像硬件 / 设置；红色出现三个值；C 的大面积朱砂违反强调色规则 → 改「插槽 / 方器」；收敛两个红色 token；C 只作 ≥128px 品牌章、不进产品 UI。</td></tr>
+          </tbody>
+        </table>
+
+        <div class="panel-note" style="margin-top:22px"><b>合并原则：</b>凡是影响「入口不变量」的 P0（图标方向、IA 映射、状态机、权限链）全部采纳；涉及成本与范围的建议（预览、独立插件窗口、快捷键）按 P1 收敛；对品牌评审「完全删除道生一」的建议只部分采纳——保留为品牌起源，不再承担信息架构。</div>
+
+        <h3 class="serif" style="font-size:20px;margin:40px 0 8px">保留判断与未决项</h3>
+        <ul class="open-questions">
+          <li><b>保留「道生一」为品牌起源。</b>品牌评审建议整体删除；本方案保留为题记与命名来处，但明确不进入 IA、不做数字标签，也不进入高频界面文案。</li>
+          <li><b>C 仅保留为 ≥128px 品牌物料。</b>视觉评审允许品牌章，品牌评审主张删除；折中为不进产品 UI，仅在市场页 / 启动页可选，且文字转曲。</li>
+          <li><b>16px 光学母版仍是生产任务。</b>方向已定，但逐像素修正需在图标工具中完成，并在浅色 / 深色 / 照片壁纸上验收。</li>
+          <li><b>热键冲突需实测。</b>⌥Space 与 IntelliJ、其他启动器的冲突要在首启检测中验证；⌘⇧Space 作备选。</li>
+          <li><b>权限矩阵需在目标 macOS 版本上验证。</b>TCC、完全磁盘访问、自动化与 Secure Input 的行为随系统版本变化。</li>
+          <li><b>「万物」命名待商标检索。</b>通用词显著性弱；市场页题字可用，产品导航仍叫「插件市场」。</li>
+        </ul>
+
+        <div class="panel-note" style="margin-top:22px"><b>下一版（v1.1 候选）：</b>16px 图标母版与菜单栏 template 切图；权限矩阵实测；超级面板与粘贴路径的可用性测试；预览 v2 的全宽第二层方案；插件市场「万物」的信息架构与命名检索。</div>
+
+      </section>
+
+      <footer class="doc-footer">
+        <div class="f-brand">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19.5V5.5h12v14" stroke="currentColor" stroke-width="2"/><path d="M4 5.5h16" stroke="#C8472F" stroke-width="2"/></svg>
+          Tao · 万物由此入
+        </div>
+        <div class="f-mono">Interface &amp; Flow Spec · v1.0 · 2026.11.25</div>
+      </footer>
+
+    </div>
+  </main>
+</div>
+
+<script>
+(function(){
+  var root = document.documentElement;
+  var btn = document.getElementById('themeToggle');
+  function label(){ btn.textContent = root.dataset.theme === 'dark' ? '浅色模式' : '深色模式'; }
+  btn.addEventListener('click', function(){
+    var dark = root.dataset.theme === 'dark';
+    if(dark){ delete root.dataset.theme; } else { root.dataset.theme = 'dark'; }
+    btn.setAttribute('aria-pressed', String(!dark));
+    label();
+  });
+  label();
+})();
+</script>
+</body>
+</html>

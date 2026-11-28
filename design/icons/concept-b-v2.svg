@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="paperB2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7F1E5"/>
+      <stop offset="1" stop-color="#E6D8C0"/>
+    </linearGradient>
+  </defs>
+  <!-- macOS icon grid: 824 rounded square, superellipse-like radius -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#paperB2)"/>
+  <rect x="108" y="108" width="808" height="808" rx="178" fill="none" stroke="#1A1B1F" stroke-opacity="0.07" stroke-width="10"/>
+  <!-- 门: ink pillars, open bottom -->
+  <path d="M362 720 V340 H662 V720" fill="none" stroke="#1A1B1F" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 一: vermilion lintel, slightly overhanging -->
+  <path d="M332 340 H692" fill="none" stroke="#C8472F" stroke-width="80" stroke-linecap="round"/>
+</svg>

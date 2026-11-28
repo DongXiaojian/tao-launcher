@@ -1,0 +1,9 @@
+{
+  "id": "com.tao.json-format",
+  "name": "JSON 格式化",
+  "version": "1.0.0",
+  "description": "格式化与压缩 JSON，草稿保存在 Tao 本地 storage。",
+  "entry": "index.html",
+  "keywords": ["json", "format", "格式化", "美化", "压缩"],
+  "permissions": ["storage"]
+}
