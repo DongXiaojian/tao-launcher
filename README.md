@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="apps/desktop/src-tauri/icons/icon.png" alt="Tao 应用图标" width="128" height="128">
+</p>
+
 # Tao · 万物由此入
 
 Tao 是 macOS 优先的键盘启动器。一个全局热键唤出唯一入口，检索应用、命令、文件、剪贴板与插件；插件在同一个入口内运行，`Esc` 即返。
