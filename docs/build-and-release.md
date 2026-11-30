@@ -536,6 +536,8 @@ jobs:
           includeUpdaterJson: true
 ```
 
+> 实际实现见 [`.github/workflows/release.yml`](../.github/workflows/release.yml)（universal DMG、draft release、当前未启用签名/公证）。
+
 说明：
 
 - Universal 构建在单个 macOS runner 上交叉编译到两个 target；如遇依赖问题，改为两个 runner 分别构建并在发布页合并。
