@@ -1,4 +1,13 @@
 :root {
+  --text-primary: #f2ede4;
+  --text-secondary: #b9b3a8;
+  --text-muted: #8c877d;
+  --icon-muted: #8e8980;
+  --accent: #e0604a;
+  --accent-text: #f0b9ac;
+  --border-subtle: rgba(255, 255, 255, 0.075);
+  --border-control: rgba(255, 255, 255, 0.11);
+
   color-scheme: dark;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -24,7 +33,7 @@ body,
 
 body {
   overflow: hidden;
-  color: #f2ede4;
+  color: var(--text-primary);
 }
 
 button,
@@ -34,6 +43,14 @@ input {
 
 button {
   cursor: default;
+}
+
+.stroke-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .panel {
@@ -55,12 +72,12 @@ button {
   gap: 12px;
   min-height: 60px;
   padding: 13px 18px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  border-bottom: 1px solid var(--border-subtle);
   cursor: grab;
 }
 
 .search-row:focus-within .search-icon {
-  color: #e0604a;
+  color: var(--accent);
 }
 
 .scope-pill:focus-visible,
@@ -74,12 +91,7 @@ button {
   width: 18px;
   height: 18px;
   flex: none;
-  color: #8e8980;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  color: var(--icon-muted);
 }
 
 .search-input {
@@ -88,11 +100,11 @@ button {
   border: 0;
   outline: 0;
   background: transparent;
-  color: #f2ede4;
+  color: var(--text-primary);
   font-size: 17px;
   line-height: 1.4;
   letter-spacing: 0.005em;
-  caret-color: #e0604a;
+  caret-color: var(--accent);
   cursor: text;
 }
 
@@ -106,7 +118,7 @@ button {
   gap: 7px;
   flex: none;
   padding: 5px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid var(--border-control);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.035);
   color: #b7b1a6;
@@ -117,19 +129,14 @@ button {
 .scope-pill svg {
   width: 11px;
   height: 11px;
-  color: #8e8980;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  color: var(--icon-muted);
 }
 
 .error-banner {
   padding: 8px 18px;
   border-bottom: 1px solid rgba(224, 96, 74, 0.18);
   background: rgba(224, 96, 74, 0.08);
-  color: #f0b9ac;
+  color: var(--accent-text);
   font-size: 11px;
   line-height: 1.4;
 }
@@ -168,19 +175,14 @@ button {
 }
 
 .row.selected {
-  border-left-color: #e0604a;
+  border-left-color: var(--accent);
   background: rgba(224, 96, 74, 0.115);
 }
 
 .row .ti {
   width: 18px;
   height: 18px;
-  color: #8e8980;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  color: var(--icon-muted);
   justify-self: center;
 }
 
@@ -203,7 +205,7 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.045);
-  color: #b9b3a8;
+  color: var(--text-secondary);
   font-size: 8px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -217,7 +219,7 @@ button {
 }
 
 .row.selected .ti {
-  color: #e0604a;
+  color: var(--accent);
 }
 
 .row-main {
@@ -229,7 +231,7 @@ button {
 
 .title {
   overflow: hidden;
-  color: #f2ede4;
+  color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
@@ -239,7 +241,7 @@ button {
 
 .subtitle {
   overflow: hidden;
-  color: #8c877d;
+  color: var(--text-muted);
   font-size: 10.5px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -254,7 +256,7 @@ button {
 }
 
 .type {
-  color: #8c877d;
+  color: var(--text-muted);
   font-size: 10px;
   letter-spacing: 0.03em;
 }
@@ -264,7 +266,7 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.04);
-  color: #b9b3a8;
+  color: var(--text-secondary);
   font-size: 9.5px;
   white-space: nowrap;
 }
@@ -273,7 +275,7 @@ button {
 .row.selected .file-type-icon {
   border-color: rgba(224, 96, 74, 0.32);
   background: rgba(224, 96, 74, 0.1);
-  color: #f0b9ac;
+  color: var(--accent-text);
 }
 
 .empty {
@@ -282,7 +284,7 @@ button {
   height: 100%;
   min-height: 220px;
   padding: 24px;
-  color: #8c877d;
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.8;
   text-align: center;
@@ -295,9 +297,9 @@ button {
   gap: 14px;
   min-height: 36px;
   padding: 8px 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  border-top: 1px solid var(--border-subtle);
   background: rgba(0, 0, 0, 0.16);
-  color: #8c877d;
+  color: var(--text-muted);
   font-size: 10px;
   cursor: grab;
 }
@@ -328,7 +330,7 @@ kbd {
 
 .count {
   flex: none;
-  color: #8c877d;
+  color: var(--text-muted);
 }
 
 .plugin-view {
@@ -344,7 +346,7 @@ kbd {
   gap: 10px;
   min-height: 52px;
   padding: 0 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  border-bottom: 1px solid var(--border-subtle);
   cursor: grab;
 }
 
@@ -354,25 +356,25 @@ kbd {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #b9b3a8;
+  color: var(--text-secondary);
   font-size: 20px;
   line-height: 1;
   cursor: default;
 }
 
 .plugin-back:hover {
-  color: #f0b9ac;
+  color: var(--accent-text);
 }
 
 .plugin-name {
-  color: #f2ede4;
+  color: var(--text-primary);
   font-size: 12.5px;
   font-weight: 500;
 }
 
 .plugin-meta {
   margin-left: auto;
-  color: #8c877d;
+  color: var(--text-muted);
   font-size: 10px;
 }
 

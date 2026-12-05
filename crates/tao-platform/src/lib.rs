@@ -1,1 +1,12 @@
-//! macOS platform integration: panel, clipboard, accessibility and events.
+//! macOS platform integration: clipboard, focus restoration, synthetic input,
+//! application launch and bundle icon extraction.
+
+mod clipboard;
+mod focus;
+mod input;
+mod open;
+
+pub use clipboard::{ClipboardReader, write_clipboard};
+pub use focus::{activate_pid, frontmost_pid};
+pub use input::{can_simulate_paste, paste_into_pid};
+pub use open::{app_icon_data_url, launch_app, open_path};
