@@ -26,6 +26,9 @@
   - nonactivatingPanel、canBecomeKey、Status level
   - canJoinAllSpaces + fullScreenAuxiliary
   - hidesOnDeactivate(false)
+  - 原生 `NSVisualEffectView`（Popover 材质，Active 状态）+ 16px 圆角裁剪 + 系统阴影
+  - 跟随系统外观自动切换深浅色 Apple 中性灰毛玻璃主题
+  - 面板高度锁定顶部上沿动态伸缩（非搜索态贴合两行图标，搜索/插件态按需展开）
 - [x] 每块屏幕独立记忆面板位置：无记录时活动屏幕顶部居中（16% 屏高），拖动后本次运行内保持
 - [x] 显示前记录前台 pid；显式关闭时恢复焦点
 - [x] 失焦收起（开发模式可跳过）
@@ -43,8 +46,9 @@
 - [x] 中文文件名优先；读取 `zh-Hans.lproj/InfoPlist.strings` 本地化名称
 - [x] 英文名 / 显示名 / bundle 名作为别名，支持中英文混合搜索
 - [x] bundle id / 真实路径去重、拼音全拼/首字母
-- [x] 真实应用图标（NSWorkspace → 36px PNG data URL，主线程生成）
-- [x] 应用行不展示 bundle id；应用图标 20px
+- [x] 真实应用图标（NSWorkspace → 96px Retina PNG data URL，主线程生成）
+- [x] 顶部应用区采用 8×2 大图标宫格（44px 原生 Squircle，固定最多两行 16 项：非搜索态仅展示最近使用，搜索态置顶匹配应用）
+- [x] 下方文件/插件/命令/剪贴板按行分组展示，支持跨区二维/一维键盘导航与命中高亮；非选中行隐藏动作键帽降噪
 - [x] 文件结果用后缀徽标（`md` / `json` / `png` 等）替代通用文件图标
 - [x] 统一搜索结果（应用 / 命令 / 文件 / 剪贴板 / 插件）
 - [x] 模糊/前缀/拼音排序 + frecency + 最近使用

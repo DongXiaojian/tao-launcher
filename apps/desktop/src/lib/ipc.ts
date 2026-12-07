@@ -35,6 +35,10 @@ export function hideLauncherPanel(): Promise<void> {
   return invoke("hide_panel");
 }
 
+export function setPanelHeight(height: number): Promise<void> {
+  return invoke("set_panel_height", { height });
+}
+
 export function fetchPluginSource(id: string): Promise<PluginSource> {
   return invoke<PluginSource>("plugin_source", { id });
 }

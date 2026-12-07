@@ -24,7 +24,7 @@ pub fn launch_app(path: &Path) -> std::io::Result<()> {
     open_path(path)
 }
 
-/// Convert the app icon returned by `NSWorkspace` into a 36px PNG data URL.
+/// Convert the app icon returned by `NSWorkspace` into a 96px (2x Retina for 44px grid) PNG data URL.
 /// AppKit requires the main thread; returns `None` when called off-main.
 #[cfg(target_os = "macos")]
 pub fn app_icon_data_url(path: &Path) -> Option<String> {
@@ -38,7 +38,7 @@ pub fn app_icon_data_url(path: &Path) -> Option<String> {
     let path = path.to_str()?;
     let ns_path = NSString::from_str(path);
     let image = NSWorkspace::sharedWorkspace().iconForFile(&ns_path);
-    image.setSize(NSSize::new(36.0, 36.0));
+    image.setSize(NSSize::new(96.0, 96.0));
 
     let tiff = image.TIFFRepresentation()?;
     let representation = NSBitmapImageRep::imageRepWithData(&tiff)?;

@@ -121,7 +121,7 @@ pub fn search_files(query: &str, limit: usize) -> Vec<ResultItem> {
             kind: ResultKind::File,
             title: name.to_owned(),
             subtitle,
-            hint: "↵ 打开".to_owned(),
+            hint: "打开 ↩".to_owned(),
             icon: None,
             score: 500.0 - items.len() as f64,
         });

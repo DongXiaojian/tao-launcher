@@ -1,6 +1,7 @@
 use tao_platform::activate_pid;
 use tauri::{
     AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow, Window,
+    window::{Effect, EffectState, EffectsBuilder},
 };
 use tauri_nspanel::{
     CollectionBehavior, ManagerExt as PanelManagerExt, PanelLevel, StyleMask, WebviewWindowExt,
@@ -9,7 +10,11 @@ use tauri_nspanel::{
 
 use crate::state::{FocusState, PanelState};
 
-const DEFAULT_PANEL_SIZE: PhysicalSize<u32> = PhysicalSize::new(760, 520);
+const PANEL_WIDTH: f64 = 760.0;
+const MIN_PANEL_HEIGHT: f64 = 156.0;
+const MAX_PANEL_HEIGHT: f64 = 520.0;
+const DEFAULT_PANEL_SIZE: PhysicalSize<u32> = PhysicalSize::new(760, 324);
+const PANEL_CORNER_RADIUS: f64 = 16.0;
 
 tauri_panel! {
     panel!(LauncherPanel {
@@ -22,6 +27,17 @@ tauri_panel! {
 }
 
 pub fn configure_panel(window: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
+    // Native macOS Popover vibrancy adapts automatically to Light and Dark
+    // appearance; `Active` keeps the behind-window blur alive on a
+    // non-activating NSPanel.
+    window.set_effects(
+        EffectsBuilder::new()
+            .effect(Effect::Popover)
+            .state(EffectState::Active)
+            .radius(PANEL_CORNER_RADIUS)
+            .build(),
+    )?;
+
     let panel = window.to_panel::<LauncherPanel>()?;
 
     // Non-activating: focusing the panel must not steal active app status.
@@ -38,6 +54,8 @@ pub fn configure_panel(window: &WebviewWindow) -> Result<(), Box<dyn std::error:
     panel.set_released_when_closed(false);
     panel.set_opaque(false);
     panel.set_transparent(true);
+    panel.set_has_shadow(true);
+    panel.set_corner_radius(PANEL_CORNER_RADIUS);
 
     Ok(())
 }
@@ -103,6 +121,29 @@ pub fn hide_panel_with_focus_policy(app: &AppHandle, restore_focus: bool) {
     } else {
         focus.clear();
     }
+}
+
+/// Resize the panel height while keeping its top screen edge fixed so the
+/// search input never jumps vertically.
+pub fn resize_panel_height(app: &AppHandle, logical_height: f64) {
+    let target_height = logical_height.clamp(MIN_PANEL_HEIGHT, MAX_PANEL_HEIGHT);
+    let handle = app.clone();
+
+    let _ = app.run_on_main_thread(move || {
+        if let Ok(panel) = handle.get_webview_panel("main") {
+            let ns_panel = panel.as_panel();
+            let frame = ns_panel.frame();
+            if (frame.size.height - target_height).abs() < 0.5 {
+                return;
+            }
+            let top = frame.origin.y + frame.size.height;
+            let next_rect = NSRect::new(
+                NSPoint::new(frame.origin.x, top - target_height),
+                NSSize::new(PANEL_WIDTH, target_height),
+            );
+            ns_panel.setFrame_display(next_rect, true);
+        }
+    });
 }
 
 pub fn toggle_panel(app: &AppHandle) {
@@ -198,9 +239,10 @@ fn position_panel(app: &AppHandle, window: &WebviewWindow) {
     let scale = monitor.scale_factor();
     let screen = monitor.size();
     let origin = monitor.position();
+    let max_physical_height = (MAX_PANEL_HEIGHT * scale).round() as u32;
     let window_size = window.outer_size().unwrap_or(DEFAULT_PANEL_SIZE);
     let x = origin.x + screen.width.saturating_sub(window_size.width) as i32 / 2;
-    let available_height = screen.height.saturating_sub(window_size.height);
+    let available_height = screen.height.saturating_sub(max_physical_height);
     let y_offset = (f64::from(screen.height) * 0.16)
         .max(72.0 * scale)
         .min((f64::from(available_height) - 24.0 * scale).max(72.0 * scale));

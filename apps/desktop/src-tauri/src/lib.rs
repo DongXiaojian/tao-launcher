@@ -48,6 +48,7 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             commands::hide_panel,
+            commands::set_panel_height,
             commands::bootstrap,
             commands::search,
             commands::execute,

@@ -91,7 +91,7 @@ impl PluginRegistry {
                     kind: ResultKind::Plugin,
                     title: plugin.manifest.name.clone(),
                     subtitle,
-                    hint: "↵ 进入".to_owned(),
+                    hint: "进入 ↩".to_owned(),
                     icon: None,
                     score,
                 })

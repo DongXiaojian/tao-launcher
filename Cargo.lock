@@ -3736,14 +3736,14 @@ dependencies = [
 
 [[package]]
 name = "tao-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "tao-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -3772,7 +3772,7 @@ dependencies = [
 
 [[package]]
 name = "tao-platform"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "core-graphics",
@@ -3783,7 +3783,7 @@ dependencies = [
 
 [[package]]
 name = "tao-plugin-host"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3792,7 +3792,7 @@ dependencies = [
 
 [[package]]
 name = "tao-search"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pinyin",
  "plist",

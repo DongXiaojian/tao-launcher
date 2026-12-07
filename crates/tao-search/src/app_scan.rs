@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
 use std::time::Duration;
@@ -10,6 +11,17 @@ use crate::AppEntry;
 #[cfg(target_os = "macos")]
 use crate::files::run_mdfind_nul;
 
+#[derive(Clone, Copy)]
+struct ScanOptions {
+    /// Require `.app` directories with `Contents/` to ship a real icon resource
+    /// (`Assets.car`, `*.icns`, or `Icon\r`) so headless CLI wrappers showing
+    /// macOS's generic blueprint placeholder icon are excluded.
+    require_bundle_icon: bool,
+    /// Read system-wide launch heat (`kMDItemUseCount` / `kMDItemLastUsedDate`)
+    /// from Spotlight metadata.
+    read_system_usage: bool,
+}
+
 #[derive(Default)]
 struct ScanState {
     seen_paths: HashSet<PathBuf>,
@@ -18,28 +30,33 @@ struct ScanState {
 }
 
 pub(crate) fn scan_installed_apps() -> Vec<AppEntry> {
+    let options = ScanOptions {
+        require_bundle_icon: true,
+        read_system_usage: true,
+    };
     let mut state = ScanState::default();
 
     // Standard application roots come first so a user-installed copy wins over
     // a duplicate system copy with the same bundle id.
     for root in app_roots() {
-        collect_apps(&root, 0, 3, &mut state);
+        collect_apps(&root, 0, 3, options, &mut state);
     }
 
     // Finder is the one user-facing app in CoreServices; everything else there
     // is a background agent (Dock, SystemUIServer, loginwindow...).
     add_app(
         Path::new("/System/Library/CoreServices/Finder.app"),
+        options,
         &mut state,
     );
 
     #[cfg(target_os = "macos")]
     {
         for path in launch_services_app_paths() {
-            add_discovered_app(&path, &mut state);
+            add_discovered_app(&path, options, &mut state);
         }
         for path in spotlight_app_paths() {
-            add_discovered_app(&path, &mut state);
+            add_discovered_app(&path, options, &mut state);
         }
     }
 
@@ -47,9 +64,13 @@ pub(crate) fn scan_installed_apps() -> Vec<AppEntry> {
 }
 
 pub(crate) fn scan_app_roots(roots: &[PathBuf]) -> Vec<AppEntry> {
+    let options = ScanOptions {
+        require_bundle_icon: false,
+        read_system_usage: false,
+    };
     let mut state = ScanState::default();
     for root in roots {
-        collect_apps(root, 0, 3, &mut state);
+        collect_apps(root, 0, 3, options, &mut state);
     }
     finish_entries(state)
 }
@@ -88,7 +109,13 @@ fn app_roots() -> Vec<PathBuf> {
     roots
 }
 
-fn collect_apps(dir: &Path, depth: usize, max_depth: usize, state: &mut ScanState) {
+fn collect_apps(
+    dir: &Path,
+    depth: usize,
+    max_depth: usize,
+    options: ScanOptions,
+    state: &mut ScanState,
+) {
     let Ok(read_dir) = std::fs::read_dir(dir) else {
         return;
     };
@@ -100,7 +127,7 @@ fn collect_apps(dir: &Path, depth: usize, max_depth: usize, state: &mut ScanStat
 
         let path = entry.path();
         if is_app_bundle(&path) {
-            add_app(&path, state);
+            add_app(&path, options, state);
             // Never descend into an app bundle (helpers, plugins, frameworks).
             continue;
         }
@@ -111,12 +138,12 @@ fn collect_apps(dir: &Path, depth: usize, max_depth: usize, state: &mut ScanStat
 
         // `file_type` does not follow symlinks; this avoids directory loops.
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-            collect_apps(&path, depth + 1, max_depth, state);
+            collect_apps(&path, depth + 1, max_depth, options, state);
         }
     }
 }
 
-fn add_app(path: &Path, state: &mut ScanState) {
+fn add_app(path: &Path, options: ScanOptions, state: &mut ScanState) {
     let Ok(canonical) = std::fs::canonicalize(path) else {
         return;
     };
@@ -124,7 +151,7 @@ fn add_app(path: &Path, state: &mut ScanState) {
         return;
     }
 
-    let Some(app) = read_app(&canonical) else {
+    let Some(app) = read_app(&canonical, options) else {
         return;
     };
     if let Some(bundle_id) = &app.bundle_id
@@ -136,14 +163,14 @@ fn add_app(path: &Path, state: &mut ScanState) {
     state.entries.push(app);
 }
 
-fn add_discovered_app(path: &Path, state: &mut ScanState) {
+fn add_discovered_app(path: &Path, options: ScanOptions, state: &mut ScanState) {
     if should_index_discovered_app(path) {
-        add_app(path, state);
+        add_app(path, options, state);
     }
 }
 
 pub(crate) fn should_index_discovered_app(path: &Path) -> bool {
-    const EXCLUDED_FRAGMENTS: [&str; 11] = [
+    const EXCLUDED_FRAGMENTS: [&str; 21] = [
         "/contents/",
         "/frameworks/",
         "/privateframeworks/",
@@ -155,9 +182,30 @@ pub(crate) fn should_index_discovered_app(path: &Path) -> bool {
         "/private/var/",
         "/.trash/",
         "/.trashes/",
+        "/node_modules/",
+        "/target/",
+        "/build/",
+        "/dist/",
+        "/deriveddata/",
+        "/cellar/",
+        "/caskroom/",
+        "/pods/",
+        "/vendor/",
+        "/cmake-build",
     ];
 
     if !is_app_bundle(path) || is_system_internal_app(path) {
+        return false;
+    }
+
+    // Reject hidden dot-directories (e.g. ~/.cache, ~/.local, ~/.cargo, .git).
+    let has_hidden_component = path.components().any(|component| {
+        component
+            .as_os_str()
+            .to_str()
+            .is_some_and(|part| part.starts_with('.') && part.len() > 1)
+    });
+    if has_hidden_component {
         return false;
     }
 
@@ -211,6 +259,30 @@ fn is_app_bundle(path: &Path) -> bool {
     path.extension()
         .and_then(|value| value.to_str())
         .is_some_and(|value| value.eq_ignore_ascii_case("app"))
+}
+
+/// Real GUI app bundles with a `Contents` directory carry either an Asset
+/// Catalog (`Assets.car`), a `.icns` icon file, or a custom Finder `Icon\r`.
+/// Bare CLI wrapper bundles lack all three and render macOS's generic white
+/// blueprint grid placeholder. Finder aliases have no `Contents` directory and
+/// are handled separately by the caller.
+pub(crate) fn bundle_has_icon_resource(bundle: &Path) -> bool {
+    let resources = bundle.join("Contents/Resources");
+    if resources.join("Assets.car").is_file() || bundle.join("Icon\r").exists() {
+        return true;
+    }
+
+    let Ok(entries) = std::fs::read_dir(&resources) else {
+        return false;
+    };
+
+    entries.flatten().any(|entry| {
+        entry
+            .path()
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("icns"))
+    })
 }
 
 /// Enumerate application URLs registered in the Launch Services database via
@@ -339,9 +411,139 @@ fn spotlight_app_paths() -> Vec<PathBuf> {
     )
 }
 
-fn read_app(path: &Path) -> Option<AppEntry> {
-    let value = Value::from_file(path.join("Contents/Info.plist")).ok();
+/// Read macOS Spotlight's system-wide usage metadata (`kMDItemUseCount` and
+/// `kMDItemLastUsedDate`) so the default popularity grid reflects real Mac usage
+/// immediately, even before Tao accumulates its own launch history.
+#[cfg(target_os = "macos")]
+fn spotlight_usage_stats(path: &Path) -> (u32, i64) {
+    use std::ffi::c_void;
+    use std::os::unix::ffi::OsStrExt;
+
+    type CFTypeRef = *const c_void;
+    type CFStringRef = *const c_void;
+    type MDItemRef = *const c_void;
+    type CFIndex = isize;
+    type CFTypeID = usize;
+
+    const UTF8_ENCODING: u32 = 0x0800_0100;
+    const SINT64_TYPE: CFIndex = 4;
+    // Seconds between Unix epoch (1970-01-01) and Apple CFDate epoch (2001-01-01).
+    const APPLE_EPOCH_OFFSET: i64 = 978_307_200;
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFStringCreateWithBytes(
+            alloc: *const c_void,
+            bytes: *const u8,
+            num_bytes: CFIndex,
+            encoding: u32,
+            is_external: u8,
+        ) -> CFStringRef;
+        fn CFGetTypeID(cf: CFTypeRef) -> CFTypeID;
+        fn CFNumberGetTypeID() -> CFTypeID;
+        fn CFNumberGetValue(number: CFTypeRef, the_type: CFIndex, value_ptr: *mut c_void) -> u8;
+        fn CFDateGetTypeID() -> CFTypeID;
+        fn CFDateGetAbsoluteTime(date: CFTypeRef) -> f64;
+        fn CFRelease(cf: CFTypeRef);
+    }
+
+    #[link(name = "CoreServices", kind = "framework")]
+    unsafe extern "C" {
+        fn MDItemCreate(allocator: *const c_void, path: CFStringRef) -> MDItemRef;
+        fn MDItemCopyAttribute(item: MDItemRef, name: CFStringRef) -> CFTypeRef;
+    }
+
+    unsafe fn make_cf_string(bytes: &[u8]) -> CFStringRef {
+        unsafe {
+            CFStringCreateWithBytes(
+                std::ptr::null(),
+                bytes.as_ptr(),
+                bytes.len() as CFIndex,
+                UTF8_ENCODING,
+                0,
+            )
+        }
+    }
+
+    let raw_path = path.as_os_str().as_bytes();
+    if raw_path.is_empty() {
+        return (0, 0);
+    }
+
+    unsafe {
+        let cf_path = make_cf_string(raw_path);
+        if cf_path.is_null() {
+            return (0, 0);
+        }
+        let md_item = MDItemCreate(std::ptr::null(), cf_path);
+        CFRelease(cf_path);
+        if md_item.is_null() {
+            return (0, 0);
+        }
+
+        let mut use_count: u32 = 0;
+        let count_key = make_cf_string(b"kMDItemUseCount");
+        if !count_key.is_null() {
+            let value = MDItemCopyAttribute(md_item, count_key);
+            CFRelease(count_key);
+            if !value.is_null() {
+                if CFGetTypeID(value) == CFNumberGetTypeID() {
+                    let mut raw_count: i64 = 0;
+                    if CFNumberGetValue(value, SINT64_TYPE, (&raw mut raw_count).cast::<c_void>())
+                        != 0
+                        && raw_count > 0
+                    {
+                        use_count = raw_count.min(i64::from(u32::MAX)) as u32;
+                    }
+                }
+                CFRelease(value);
+            }
+        }
+
+        let mut last_used_at: i64 = 0;
+        let date_key = make_cf_string(b"kMDItemLastUsedDate");
+        if !date_key.is_null() {
+            let value = MDItemCopyAttribute(md_item, date_key);
+            CFRelease(date_key);
+            if !value.is_null() {
+                if CFGetTypeID(value) == CFDateGetTypeID() {
+                    let interval = CFDateGetAbsoluteTime(value);
+                    if interval.is_finite() {
+                        last_used_at = (interval.round() as i64 + APPLE_EPOCH_OFFSET).max(0);
+                    }
+                }
+                CFRelease(value);
+            }
+        }
+
+        CFRelease(md_item);
+        (use_count, last_used_at)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn spotlight_usage_stats(_path: &Path) -> (u32, i64) {
+    (0, 0)
+}
+
+fn read_app(path: &Path, options: ScanOptions) -> Option<AppEntry> {
+    let contents_dir = path.join("Contents");
+    let value = Value::from_file(contents_dir.join("Info.plist")).ok();
     let dict = value.as_ref().and_then(Value::as_dictionary);
+
+    // Filter headless background agents / CLI wrapper bundles.
+    if dict_is_truthy(dict, "LSBackgroundOnly") {
+        return None;
+    }
+    if let Some(package_type) = dict_non_empty_string(dict, "CFBundlePackageType")
+        && !package_type.eq_ignore_ascii_case("APPL")
+    {
+        return None;
+    }
+
+    if options.require_bundle_icon && contents_dir.is_dir() && !bundle_has_icon_resource(path) {
+        return None;
+    }
 
     let file_stem = path
         .file_stem()
@@ -349,11 +551,11 @@ fn read_app(path: &Path) -> Option<AppEntry> {
         .map(str::to_owned);
     let display_name = dict_non_empty_string(dict, "CFBundleDisplayName");
     let bundle_name = dict_non_empty_string(dict, "CFBundleName");
-    let localized_name = localized_display_name(path);
+    let (zh_name, en_name) = localized_bundle_names(path);
 
     // Prefer localized Chinese name, or a CJK bundle filename when Info.plist
     // only exposes an ASCII display name (e.g. 微信读书.app -> WeRead).
-    let visible_name = localized_name
+    let visible_name = zh_name
         .as_ref()
         .or(display_name.as_ref())
         .or(bundle_name.as_ref())
@@ -369,36 +571,69 @@ fn read_app(path: &Path) -> Option<AppEntry> {
         return None;
     }
 
+    let bundle_id = dict_non_empty_string(dict, "CFBundleIdentifier");
     let mut aliases = Vec::new();
-    for candidate in [&localized_name, &display_name, &bundle_name, &file_stem]
+
+    for candidate in [&zh_name, &en_name, &display_name, &bundle_name, &file_stem]
         .into_iter()
         .flatten()
     {
-        let alias = candidate.trim();
-        if alias.is_empty() || alias.eq_ignore_ascii_case(&name) {
-            continue;
-        }
-        if !aliases
-            .iter()
-            .any(|existing: &String| existing.eq_ignore_ascii_case(alias))
-        {
-            aliases.push(alias.to_owned());
-        }
+        push_unique_alias(&name, &mut aliases, candidate);
     }
 
-    let bundle_id = dict_non_empty_string(dict, "CFBundleIdentifier");
+    let synonyms = builtin_bilingual_aliases(bundle_id.as_deref(), &name, &aliases);
+    for synonym in synonyms {
+        push_unique_alias(&name, &mut aliases, synonym);
+    }
+
     let id = bundle_id
         .clone()
         .unwrap_or_else(|| path.display().to_string());
 
-    Some(AppEntry::new(
+    let mut entry = AppEntry::new(
         id,
         name,
         path.to_path_buf(),
         bundle_id,
         aliases,
         app_icon_data_url(path),
-    ))
+    );
+
+    if options.read_system_usage {
+        let (sys_uses, sys_last_used) = spotlight_usage_stats(path);
+        entry.system_uses = sys_uses;
+        entry.system_last_used_at = sys_last_used;
+    }
+
+    Some(entry)
+}
+
+fn push_unique_alias(primary_name: &str, aliases: &mut Vec<String>, candidate: &str) {
+    let alias = candidate.trim();
+    if alias.is_empty() || alias.eq_ignore_ascii_case(primary_name) {
+        return;
+    }
+    if !aliases
+        .iter()
+        .any(|existing| existing.eq_ignore_ascii_case(alias))
+    {
+        aliases.push(alias.to_owned());
+    }
+}
+
+fn dict_is_truthy(dict: Option<&plist::Dictionary>, key: &str) -> bool {
+    let Some(val) = dict.and_then(|d| d.get(key)) else {
+        return false;
+    };
+    match val {
+        Value::Boolean(flag) => *flag,
+        Value::Integer(num) => num.as_signed().unwrap_or(0) != 0,
+        Value::String(text) => matches!(
+            text.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes"
+        ),
+        _ => false,
+    }
 }
 
 fn dict_non_empty_string(dict: Option<&plist::Dictionary>, key: &str) -> Option<String> {
@@ -419,14 +654,83 @@ fn contains_cjk(value: &str) -> bool {
     })
 }
 
-fn localized_display_name(bundle: &Path) -> Option<String> {
-    for language in ["zh-Hans", "zh-Hant", "zh_CN", "zh_TW", "zh"] {
-        let file = bundle
-            .join("Contents/Resources")
-            .join(format!("{language}.lproj/InfoPlist.strings"));
+/// Extract `(chinese_name, english_name)` from both modern macOS
+/// `InfoPlist.loctable` binary tables and traditional `<lang>.lproj/InfoPlist.strings`
+/// (supporting both binary plist `.strings` and UTF-8/UTF-16 text `.strings`).
+fn localized_bundle_names(bundle: &Path) -> (Option<String>, Option<String>) {
+    const ZH_LOCALES: [&str; 7] = [
+        "zh_CN",
+        "zh-Hans",
+        "zh-Hans-CN",
+        "zh",
+        "zh_HK",
+        "zh_TW",
+        "zh-Hant",
+    ];
+    const EN_LOCALES: [&str; 4] = ["en", "en_US", "en_GB", "Base"];
+
+    let (mut zh, mut en) = loctable_names(bundle, &ZH_LOCALES, &EN_LOCALES);
+
+    if zh.is_none() {
+        zh = lproj_strings_name(bundle, &ZH_LOCALES);
+    }
+    if en.is_none() {
+        en = lproj_strings_name(bundle, &EN_LOCALES);
+    }
+
+    (zh, en)
+}
+
+fn loctable_names(
+    bundle: &Path,
+    zh_locales: &[&str],
+    en_locales: &[&str],
+) -> (Option<String>, Option<String>) {
+    let loctable_path = bundle.join("Contents/Resources/InfoPlist.loctable");
+    let Ok(value) = Value::from_file(&loctable_path) else {
+        return (None, None);
+    };
+    let Some(root) = value.as_dictionary() else {
+        return (None, None);
+    };
+
+    let lookup = |locales: &[&str]| -> Option<String> {
+        for locale in locales {
+            let Some(lang_dict) = root.get(locale).and_then(Value::as_dictionary) else {
+                continue;
+            };
+            for key in ["CFBundleDisplayName", "CFBundleName"] {
+                if let Some(found) = dict_non_empty_string(Some(lang_dict), key) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    };
+
+    (lookup(zh_locales), lookup(en_locales))
+}
+
+fn lproj_strings_name(bundle: &Path, locales: &[&str]) -> Option<String> {
+    let resources = bundle.join("Contents/Resources");
+    for language in locales {
+        let file = resources.join(format!("{language}.lproj/InfoPlist.strings"));
         let Ok(bytes) = std::fs::read(&file) else {
             continue;
         };
+
+        // Xcode Release builds often compile `.strings` into `bplist00` binary plists.
+        if let Ok(plist_val) = Value::from_reader(Cursor::new(&bytes))
+            && let Some(dict) = plist_val.as_dictionary()
+        {
+            for key in ["CFBundleDisplayName", "CFBundleName"] {
+                if let Some(found) = dict_non_empty_string(Some(dict), key) {
+                    return Some(found);
+                }
+            }
+            continue;
+        }
+
         let text = decode_strings_bytes(&bytes);
         for key in ["CFBundleDisplayName", "CFBundleName"] {
             if let Some(value) = extract_string_value(&text, key)
@@ -438,6 +742,144 @@ fn localized_display_name(bundle: &Path) -> Option<String> {
     }
 
     None
+}
+
+/// Built-in bilingual synonym dictionary for common macOS & third-party apps
+/// whose bundles only ship a single-language name or have colloquial aliases.
+fn builtin_bilingual_aliases(
+    bundle_id: Option<&str>,
+    name: &str,
+    existing_aliases: &[String],
+) -> &'static [&'static str] {
+    const MAPPINGS: &[(&[&str], &[&str], &[&str])] = &[
+        (
+            &["com.apple.terminal"],
+            &["terminal", "终端"],
+            &["终端", "Terminal", "命令行", "Shell"],
+        ),
+        (
+            &["com.googlecode.iterm2"],
+            &["iterm", "iterm2"],
+            &["iTerm", "iTerm2", "终端", "命令行"],
+        ),
+        (
+            &["com.apple.systempreferences"],
+            &["system settings", "系统设置"],
+            &[
+                "系统设置",
+                "系统偏好设置",
+                "设置",
+                "System Settings",
+                "Preferences",
+            ],
+        ),
+        (
+            &["com.apple.finder"],
+            &["finder", "访达"],
+            &["访达", "Finder"],
+        ),
+        (
+            &["com.apple.activitymonitor"],
+            &["activity monitor", "活动监视器"],
+            &["活动监视器", "任务管理器", "Activity Monitor"],
+        ),
+        (&["com.apple.safari"], &["safari"], &["Safari", "浏览器"]),
+        (
+            &["com.google.chrome"],
+            &["google chrome", "chrome"],
+            &["谷歌浏览器", "Google Chrome", "Chrome", "浏览器"],
+        ),
+        (
+            &["company.thebrowser.browser"],
+            &["arc"],
+            &["Arc", "浏览器"],
+        ),
+        (
+            &["com.microsoft.edgemac"],
+            &["microsoft edge"],
+            &["微软浏览器", "Edge", "浏览器"],
+        ),
+        (
+            &["org.mozilla.firefox"],
+            &["firefox"],
+            &["火狐浏览器", "Firefox", "浏览器"],
+        ),
+        (
+            &["com.microsoft.vscode"],
+            &["visual studio code", "code"],
+            &["Visual Studio Code", "VSCode", "Code", "编辑器"],
+        ),
+        (
+            &["com.tencent.xinwechat"],
+            &["wechat", "微信"],
+            &["微信", "WeChat"],
+        ),
+        (
+            &["com.tencent.weworkmac"],
+            &["wecom", "企业微信"],
+            &["企业微信", "WeCom", "WXWork"],
+        ),
+        (
+            &["com.tencent.weread"],
+            &["weread", "微信读书"],
+            &["微信读书", "WeRead"],
+        ),
+        (&["com.tencent.qq"], &["qq"], &["QQ", "腾讯QQ"]),
+        (
+            &["com.tencent.qqmusicmac"],
+            &["qqmusic", "qq音乐"],
+            &["QQ音乐", "QQMusic"],
+        ),
+        (
+            &["com.tencent.meeting"],
+            &["tencentmeeting", "腾讯会议", "voov"],
+            &["腾讯会议", "Tencent Meeting", "VooV"],
+        ),
+        (
+            &["com.alibaba.dingtalkmac"],
+            &["dingtalk", "钉钉"],
+            &["钉钉", "DingTalk"],
+        ),
+        (
+            &["com.electron.lark", "com.bytedance.feishu"],
+            &["feishu", "lark", "飞书"],
+            &["飞书", "Feishu", "Lark"],
+        ),
+        (
+            &["com.netease.163music"],
+            &["neteasemusic", "网易云音乐"],
+            &["网易云音乐", "NetEaseMusic"],
+        ),
+        (
+            &["com.baidu.baidunetdisk-mac"],
+            &["baidunetdisk", "百度网盘"],
+            &["百度网盘", "BaiduNetdisk"],
+        ),
+        (
+            &["com.alibaba.teambitiondisk", "com.alicloud.smartdrive"],
+            &["adrive", "阿里云盘"],
+            &["阿里云盘", "aDrive"],
+        ),
+    ];
+
+    let id_lower = bundle_id.map(str::to_lowercase);
+    let name_lower = name.to_lowercase();
+
+    for (bundle_ids, names, synonyms) in MAPPINGS {
+        let id_matched = id_lower
+            .as_deref()
+            .is_some_and(|id| bundle_ids.contains(&id));
+        let name_matched = names.contains(&name_lower.as_str())
+            || existing_aliases
+                .iter()
+                .any(|alias| names.contains(&alias.to_lowercase().as_str()));
+
+        if id_matched || name_matched {
+            return synonyms;
+        }
+    }
+
+    &[]
 }
 
 fn decode_utf16(bytes: &[u8], decode_unit: fn([u8; 2]) -> u16) -> String {

@@ -1,4 +1,4 @@
-//! Application index, Spotlight file search, ranking and pinyin matching.
+//! Application index, Spotlight file search, ranking and fuzzy pinyin matching.
 
 mod app_scan;
 mod files;
@@ -12,6 +12,7 @@ use tao_core::{ResultItem, ResultKind, now_secs};
 use tao_platform::app_icon_data_url;
 
 pub use files::search_files;
+pub use rank::fuzzy_text_score;
 
 use app_scan::{scan_app_roots, scan_installed_apps};
 use rank::{SearchTerm, normalize_query, score_app};
@@ -24,8 +25,11 @@ pub struct AppEntry {
     pub bundle_id: Option<String>,
     pub uses: u32,
     pub last_used_at: i64,
+    pub system_uses: u32,
+    pub system_last_used_at: i64,
     pub icon: Option<String>,
-    /// Alternate names: bundle display name, bundle name and `.app` file stem.
+    /// Alternate names: localized Chinese/English names, bundle name, file stem
+    /// and bilingual synonyms.
     pub aliases: Vec<String>,
     pub(crate) name_term: SearchTerm,
     pub(crate) alias_terms: Vec<SearchTerm>,
@@ -50,6 +54,8 @@ impl AppEntry {
             bundle_id,
             uses: 0,
             last_used_at: 0,
+            system_uses: 0,
+            system_last_used_at: 0,
             icon,
             aliases,
             name_term,
@@ -57,14 +63,17 @@ impl AppEntry {
         }
     }
 
+    pub(crate) fn effective_last_used_at(&self) -> i64 {
+        self.last_used_at.max(self.system_last_used_at)
+    }
+
     fn to_result_item(&self, score: f64) -> ResultItem {
         ResultItem {
             id: format!("app:{}", self.id),
             kind: ResultKind::App,
             title: self.name.clone(),
-            // Row metadata already renders the type badge; keep subtitle empty.
             subtitle: String::new(),
-            hint: "↵ 打开".to_owned(),
+            hint: "打开 ↩".to_owned(),
             icon: self.icon.clone(),
             score,
         }
@@ -134,6 +143,14 @@ impl AppIndex {
                 .1
                 .partial_cmp(&left.1)
                 .unwrap_or(Ordering::Equal)
+                .then_with(|| right.0.uses.cmp(&left.0.uses))
+                .then_with(|| right.0.system_uses.cmp(&left.0.system_uses))
+                .then_with(|| {
+                    right
+                        .0
+                        .effective_last_used_at()
+                        .cmp(&left.0.effective_last_used_at())
+                })
                 .then_with(|| left.0.name.cmp(&right.0.name))
         });
 
@@ -180,7 +197,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::app_scan::should_index_discovered_app;
+    use crate::app_scan::{bundle_has_icon_resource, should_index_discovered_app};
     use crate::files::{display_home_path, is_internal_home_file, parse_nul_terminated_paths};
     use crate::rank::pinyin_fields;
 
@@ -275,6 +292,106 @@ mod tests {
     }
 
     #[test]
+    fn parses_loctable_and_builtin_bilingual_synonyms() {
+        let root = std::env::temp_dir().join(format!(
+            "tao-loctable-{}-{}",
+            std::process::id(),
+            now_secs()
+        ));
+        let contents = root.join("Terminal.app").join("Contents");
+        let resources = contents.join("Resources");
+        std::fs::create_dir_all(&resources).unwrap();
+        std::fs::write(
+            contents.join("Info.plist"),
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Terminal</string>
+<key>CFBundleIdentifier</key><string>com.apple.Terminal</string>
+</dict></plist>"#,
+        )
+        .unwrap();
+        std::fs::write(
+            resources.join("InfoPlist.loctable"),
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>zh_CN</key><dict><key>CFBundleDisplayName</key><string>终端</string></dict>
+<key>en</key><dict><key>CFBundleDisplayName</key><string>Terminal</string></dict>
+</dict></plist>"#,
+        )
+        .unwrap();
+
+        let index = AppIndex::scan_roots(std::slice::from_ref(&root));
+        let entry = index.get("com.apple.Terminal").expect("Terminal indexed");
+        assert_eq!(entry.name, "终端");
+        assert!(!index.search("terminal", 5).is_empty());
+        assert!(!index.search("终端", 5).is_empty());
+        assert!(!index.search("zd", 5).is_empty());
+        assert!(!index.search("minglinghang", 5).is_empty());
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn excludes_background_only_and_detects_missing_bundle_icons() {
+        let root =
+            std::env::temp_dir().join(format!("tao-bgonly-{}-{}", std::process::id(), now_secs()));
+        let cli_contents = root.join("WeChatPayCLI.app").join("Contents");
+        std::fs::create_dir_all(&cli_contents).unwrap();
+        std::fs::write(
+            cli_contents.join("Info.plist"),
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>WeChatPayCLI</string>
+<key>LSBackgroundOnly</key><true/>
+</dict></plist>"#,
+        )
+        .unwrap();
+
+        assert!(!bundle_has_icon_resource(&root.join("WeChatPayCLI.app")));
+        let index = AppIndex::scan_roots(std::slice::from_ref(&root));
+        assert!(
+            index.is_empty(),
+            "LSBackgroundOnly CLI bundle must be filtered"
+        );
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn fuzzy_pinyin_matches_mixed_midword_skipped_and_phonetic_variants() {
+        let index = AppIndex {
+            entries: vec![
+                app("微信读书", 0),
+                app("系统设置", 0),
+                app("终端", 0),
+                app("钉钉", 0),
+                app("网易云音乐", 0),
+            ],
+        };
+
+        // Mixed initials + full pinyin
+        assert_eq!(index.search("wxdu", 5)[0].title, "微信读书");
+        assert_eq!(index.search("weixds", 5)[0].title, "微信读书");
+        // Polyphonic characters (`乐`: yue / le)
+        assert_eq!(index.search("wyy", 5)[0].title, "网易云音乐");
+        assert_eq!(index.search("yinyue", 5)[0].title, "网易云音乐");
+        // Mid-word pinyin & initials
+        assert_eq!(index.search("dushu", 5)[0].title, "微信读书");
+        assert_eq!(index.search("shezhi", 5)[0].title, "系统设置");
+        assert_eq!(index.search("sz", 5)[0].title, "系统设置");
+        // Skipped syllable
+        assert_eq!(index.search("wxshu", 5)[0].title, "微信读书");
+        // Phonetic fuzzy (`zh/z`, `sh/s`, `in/ing`)
+        assert_eq!(index.search("zongduan", 5)[0].title, "终端");
+        assert_eq!(index.search("weixingdusu", 5)[0].title, "微信读书");
+        assert_eq!(index.search("dindin", 5)[0].title, "钉钉");
+        assert_eq!(index.search("xitongsezi", 5)[0].title, "系统设置");
+    }
+
+    #[test]
     fn secondary_alias_pinyin_and_initials_match() {
         let entry = AppEntry::new(
             "com.example.multi".to_owned(),
@@ -360,14 +477,40 @@ mod tests {
     }
 
     #[test]
-    fn empty_query_orders_by_usage() {
+    fn empty_query_orders_by_usage_heat_without_low_cap() {
+        let mut heavy = app("WeChat", 60);
+        heavy.last_used_at = 1_700_000_000;
+        let mut medium = app("Safari", 20);
+        medium.last_used_at = 1_700_000_500;
+        let mut system_hot = app("Terminal", 0);
+        system_hot.system_uses = 120;
+        let unused = app("Automator", 0);
+
         let index = AppIndex {
-            entries: vec![app("Calendar", 1), app("Finder", 9)],
+            entries: vec![unused, system_hot, medium, heavy],
+        };
+        let titles: Vec<_> = index
+            .search("", 10)
+            .into_iter()
+            .map(|item| item.title)
+            .collect();
+        assert_eq!(titles, vec!["WeChat", "Safari", "Terminal", "Automator"]);
+    }
+
+    #[test]
+    fn empty_query_prefers_more_recent_app_when_uses_tie() {
+        let mut older = app("Alpha", 2);
+        older.last_used_at = 1_700_000_000;
+        let mut newer = app("Beta", 2);
+        newer.last_used_at = 1_700_000_500;
+
+        let index = AppIndex {
+            entries: vec![older, newer],
         };
         let results = index.search("", 10);
         assert_eq!(
             results.first().map(|item| item.title.as_str()),
-            Some("Finder")
+            Some("Beta")
         );
     }
 
@@ -417,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn filters_nested_and_framework_helper_apps() {
+    fn filters_nested_dev_build_and_hidden_apps() {
         assert!(should_index_discovered_app(Path::new(
             "/Applications/Safari.app"
         )));
@@ -432,6 +575,15 @@ mod tests {
         )));
         assert!(!should_index_discovered_app(Path::new(
             "/Library/Developer/CoreSimulator/Devices/ABC/data/Containers/Bundle/Application/iOS.app"
+        )));
+        assert!(!should_index_discovered_app(Path::new(
+            "/Users/example/workspace/demo/target/debug/bundle/macos/WeChatPayCLI.app"
+        )));
+        assert!(!should_index_discovered_app(Path::new(
+            "/Users/example/.cache/tools/Helper.app"
+        )));
+        assert!(!should_index_discovered_app(Path::new(
+            "/opt/homebrew/Cellar/pkg/1.0/Foo.app"
         )));
     }
 

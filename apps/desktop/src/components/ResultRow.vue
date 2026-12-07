@@ -4,6 +4,7 @@ import {
   KIND_ICONS,
   KIND_LABELS,
   getFileExtension,
+  splitHighlight,
   type SearchResult,
 } from "../types";
 
@@ -11,15 +12,22 @@ const props = defineProps<{
   item: SearchResult;
   index: number;
   selected: boolean;
+  query: string;
 }>();
 
 const emit = defineEmits<{
-  hover: [index: number];
+  hover: [index: number, event: MouseEvent];
   leave: [];
   activate: [index: number];
 }>();
 
 const fileExt = computed(() => getFileExtension(props.item));
+const titleSegments = computed(() =>
+  splitHighlight(props.item.title, props.query),
+);
+const subtitleSegments = computed(() =>
+  splitHighlight(props.item.subtitle, props.query),
+);
 </script>
 
 <template>
@@ -31,29 +39,42 @@ const fileExt = computed(() => getFileExtension(props.item));
     role="option"
     tabindex="-1"
     :aria-selected="selected"
-    @mouseenter="emit('hover', index)"
+    @mousemove="emit('hover', index, $event)"
     @mouseleave="emit('leave')"
     @click="emit('activate', index)"
   >
-    <img v-if="item.icon" class="app-icon" :src="item.icon" alt="" />
     <span
-      v-else-if="fileExt"
-      class="file-type-icon"
+      v-if="fileExt"
+      class="glyph-tile file-type-icon"
       :class="{ 'is-long': fileExt.length > 3 }"
       aria-hidden="true"
     >
       {{ fileExt }}
     </span>
-    <svg v-else class="ti stroke-icon" aria-hidden="true">
-      <use :href="`#i-${KIND_ICONS[item.kind]}`" />
-    </svg>
-    <span class="row-main">
-      <span class="title">{{ item.title }}</span>
-      <span v-if="item.subtitle" class="subtitle">{{ item.subtitle }}</span>
+    <span v-else class="glyph-tile" aria-hidden="true">
+      <svg class="ti stroke-icon">
+        <use :href="`#i-${KIND_ICONS[item.kind]}`" />
+      </svg>
     </span>
+
+    <span class="row-main">
+      <span class="title">
+        <template v-for="(segment, segIdx) in titleSegments" :key="segIdx">
+          <mark v-if="segment.matched">{{ segment.text }}</mark>
+          <template v-else>{{ segment.text }}</template>
+        </template>
+      </span>
+      <span v-if="item.subtitle" class="subtitle">
+        <template v-for="(segment, segIdx) in subtitleSegments" :key="segIdx">
+          <mark v-if="segment.matched">{{ segment.text }}</mark>
+          <template v-else>{{ segment.text }}</template>
+        </template>
+      </span>
+    </span>
+
     <span class="meta">
       <span class="type">{{ KIND_LABELS[item.kind] }}</span>
-      <span class="hint">{{ item.hint }}</span>
+      <span v-if="selected" class="hint">{{ item.hint }}</span>
     </span>
   </button>
 </template>

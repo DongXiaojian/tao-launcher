@@ -112,10 +112,15 @@ onUnmounted(() => {
         aria-label="返回搜索"
         @click="emit('close')"
       >
-        ‹
+        <svg class="stroke-icon" aria-hidden="true">
+          <use href="#i-back" />
+        </svg>
       </button>
       <span class="plugin-name">{{ plugin.name }}</span>
-      <span class="plugin-meta">插件</span>
+      <span class="plugin-meta">
+        <span>插件</span>
+        <kbd>⎋</kbd>
+      </span>
     </header>
     <iframe
       ref="frameEl"

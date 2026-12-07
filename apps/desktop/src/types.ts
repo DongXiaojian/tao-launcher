@@ -33,6 +33,14 @@ export interface PasteOutcome {
   pasted: boolean;
 }
 
+export interface HighlightSegment {
+  text: string;
+  matched: boolean;
+}
+
+export const GRID_COLS = 8;
+export const MAX_APP_GRID_ITEMS = GRID_COLS * 2;
+
 export const KIND_LABELS: Record<ResultKind, string> = {
   app: "应用",
   command: "命令",
@@ -85,4 +93,30 @@ export function getFileExtension(item: SearchResult): string {
 
   const extension = item.title.slice(dot + 1).toLowerCase();
   return /^[a-z0-9]{1,5}$/.test(extension) ? extension : "";
+}
+
+export function splitHighlight(
+  text: string,
+  rawQuery: string,
+): HighlightSegment[] {
+  const query = stripCommandPrefix(rawQuery).trim();
+  if (!query || !text) {
+    return [{ text, matched: false }];
+  }
+
+  const index = text.toLowerCase().indexOf(query.toLowerCase());
+  if (index === -1) {
+    return [{ text, matched: false }];
+  }
+
+  const end = index + query.length;
+  const parts: HighlightSegment[] = [];
+  if (index > 0) {
+    parts.push({ text: text.slice(0, index), matched: false });
+  }
+  parts.push({ text: text.slice(index, end), matched: true });
+  if (end < text.length) {
+    parts.push({ text: text.slice(end), matched: false });
+  }
+  return parts;
 }

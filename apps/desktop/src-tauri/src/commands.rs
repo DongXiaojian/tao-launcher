@@ -3,13 +3,18 @@ use std::path::Path;
 use std::time::Duration;
 
 use serde::Serialize;
-use tao_core::{ResultItem, ResultKind, Scope, now_secs, relative_time_zh, text_match_score};
+use tao_core::{ResultItem, ResultKind, Scope, now_secs, relative_time_zh};
 use tao_platform::{can_simulate_paste, launch_app, open_path, paste_into_pid, write_clipboard};
-use tao_search::search_files;
+use tao_search::{fuzzy_text_score, search_files};
 use tauri::{AppHandle, Manager};
 
-use crate::panel::hide_panel_with_focus_policy;
+use crate::panel::{hide_panel_with_focus_policy, resize_panel_height};
 use crate::state::{AppState, FocusState, refresh_app_index};
+
+/// Maximum apps shown in the 8×2 top icon grid.
+const MAX_APP_GRID_ITEMS: usize = 16;
+/// Maximum lower-section row items (files, plugins, commands, clipboard).
+const MAX_ROW_ITEMS: usize = 30;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +43,11 @@ pub fn hide_panel(app: AppHandle) {
 }
 
 #[tauri::command]
+pub fn set_panel_height(height: f64, app: AppHandle) {
+    resize_panel_height(&app, height);
+}
+
+#[tauri::command]
 pub fn bootstrap(state: tauri::State<'_, AppState>) -> Bootstrap {
     let app_count = state.apps.read().map(|index| index.len()).unwrap_or(0);
     Bootstrap {
@@ -59,55 +69,74 @@ pub async fn search(
         query = rest.to_owned();
     }
 
-    let result_limit = if query.trim().is_empty() { 200 } else { 50 };
-    let (mut items, include_files) = {
+    let is_empty_query = query.trim().is_empty();
+
+    // Non-search default view ("All" or "Apps"): strictly show up to 2 rows (16)
+    // of most recently/frequently used applications and nothing below.
+    if is_empty_query && matches!(scope, Scope::All | Scope::Apps) {
+        let state = app.state::<AppState>();
+        let index = state.apps.read().map_err(|_| "索引不可用".to_owned())?;
+        return Ok(index.search("", MAX_APP_GRID_ITEMS));
+    }
+
+    let (app_items, mut row_items, include_files) = {
         let state = app.state::<AppState>();
         let index = state.apps.read().map_err(|_| "索引不可用".to_owned())?;
 
-        let mut items = Vec::new();
-        if matches!(scope, Scope::All | Scope::Apps) {
-            items.extend(index.search(&query, result_limit));
-        }
+        let app_items = if matches!(scope, Scope::All | Scope::Apps) {
+            index.search(&query, MAX_APP_GRID_ITEMS)
+        } else {
+            Vec::new()
+        };
+
+        let mut row_items = Vec::new();
         if matches!(scope, Scope::All | Scope::Commands) {
-            items.extend(command_items(&query));
+            row_items.extend(command_items(&query));
         }
         if matches!(scope, Scope::All | Scope::Plugins) {
             let plugin_scope = matches!(scope, Scope::Plugins);
-            items.extend(state.plugins.search(
+            row_items.extend(state.plugins.search(
                 &query,
                 plugin_scope,
-                if plugin_scope { 20 } else { 3 },
+                if plugin_scope { 20 } else { 6 },
             ));
         }
         if matches!(scope, Scope::All | Scope::Clipboard) {
             let clip_scope = matches!(scope, Scope::Clipboard);
-            items.extend(clipboard_items(
+            row_items.extend(clipboard_items(
                 state.inner(),
                 &query,
                 clip_scope,
-                if clip_scope { 20 } else { 10 },
+                if clip_scope { MAX_ROW_ITEMS } else { 8 },
             ));
         }
 
-        (items, matches!(scope, Scope::All | Scope::Files))
+        (
+            app_items,
+            row_items,
+            matches!(scope, Scope::All | Scope::Files),
+        )
     };
 
     if include_files && query.chars().count() >= 2 {
         let file_query = query.clone();
         if let Ok(file_items) =
-            tauri::async_runtime::spawn_blocking(move || search_files(&file_query, 30)).await
+            tauri::async_runtime::spawn_blocking(move || search_files(&file_query, 24)).await
         {
-            items.extend(file_items);
+            row_items.extend(file_items);
         }
     }
 
-    items.sort_by(|left, right| {
+    row_items.sort_by(|left, right| {
         right
             .score
             .partial_cmp(&left.score)
             .unwrap_or(Ordering::Equal)
     });
-    items.truncate(result_limit);
+    row_items.truncate(MAX_ROW_ITEMS);
+
+    let mut items = app_items;
+    items.extend(row_items);
 
     #[cfg(debug_assertions)]
     eprintln!("Tao: search {:?} -> {} items", query, items.len());
@@ -271,26 +300,17 @@ fn command_items(query: &str) -> Vec<ResultItem> {
         ("cmd:quit", "退出 Tao", "命令 · 退出应用"),
     ];
 
-    let query = query.trim().to_lowercase();
-
     COMMANDS
         .iter()
         .filter_map(|(id, title, subtitle)| {
-            let score = text_match_score(
-                &title.to_lowercase(),
-                &query,
-                Some(90.0),
-                900.0,
-                700.0,
-                400.0,
-            )?;
+            let score = fuzzy_text_score(title, query, Some(90.0))?;
 
             Some(ResultItem {
                 id: (*id).to_owned(),
                 kind: ResultKind::Command,
                 title: (*title).to_owned(),
                 subtitle: (*subtitle).to_owned(),
-                hint: "↵ 执行".to_owned(),
+                hint: "执行 ↩".to_owned(),
                 icon: None,
                 score,
             })
@@ -338,7 +358,7 @@ fn clipboard_items(
                 kind: ResultKind::Clipboard,
                 title,
                 subtitle: format!("剪贴板 · {}", relative_time_zh(item.created_at, now)),
-                hint: "↵ 粘贴".to_owned(),
+                hint: "粘贴 ↩".to_owned(),
                 icon: None,
                 score: 460.0 - index as f64,
             }

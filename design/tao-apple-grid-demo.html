@@ -1,0 +1,1409 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tao · Apple 质感图标宫格 + 列表交互 Demo</title>
+  <style>
+    /* =====================================================================
+       Tao Launcher — Apple Native Vibrancy + Top App Grid + File Rows Demo
+       ===================================================================== */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", sans-serif;
+      --font-mono: "SF Mono", Menlo, Consolas, monospace;
+
+      /* Stage wallpaper (Dark macOS desktop) */
+      --stage-bg:
+        radial-gradient(920px 540px at 18% 12%, #2c3347 0%, transparent 60%),
+        radial-gradient(780px 520px at 86% 20%, #3a2628 0%, transparent 58%),
+        radial-gradient(900px 600px at 52% 96%, #1c2736 0%, transparent 64%),
+        linear-gradient(160deg, #0f1117 0%, #151821 100%);
+      --page-bg: #0b0c0f;
+      --toolbar-bg: rgba(28, 30, 36, 0.82);
+      --toolbar-border: rgba(255, 255, 255, 0.10);
+      --toolbar-text: rgba(243, 239, 232, 0.78);
+
+      /* Panel ("砚墨玻璃 · Ink Glass") */
+      --panel-tint: rgba(24, 25, 30, 0.74);
+      --panel-rim:
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.24),
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.10);
+      --panel-shadow:
+        0 36px 90px rgba(0, 0, 0, 0.62),
+        0 10px 28px rgba(0, 0, 0, 0.36);
+
+      --divider: rgba(255, 255, 255, 0.08);
+      --footer-bg: rgba(0, 0, 0, 0.15);
+
+      --text-primary: #f3efe8;
+      --text-secondary: rgba(243, 239, 232, 0.68);
+      --text-muted: rgba(243, 239, 232, 0.44);
+      --placeholder: rgba(243, 239, 232, 0.36);
+      --icon-muted: rgba(243, 239, 232, 0.48);
+
+      --accent: #e2634d;
+      --accent-text: #f7c7bc;
+      --match-highlight: #f28b78;
+
+      --pill-bg: rgba(255, 255, 255, 0.065);
+      --pill-hover-bg: rgba(255, 255, 255, 0.11);
+      --pill-border: rgba(255, 255, 255, 0.10);
+
+      --hover-bg: rgba(255, 255, 255, 0.055);
+      --selected-bg: rgba(226, 99, 77, 0.18);
+      --selected-rim:
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+        inset 0 0 0 0.5px rgba(226, 99, 77, 0.32);
+
+      --kbd-bg: rgba(255, 255, 255, 0.07);
+      --kbd-border: rgba(255, 255, 255, 0.11);
+      --kbd-text: rgba(243, 239, 232, 0.72);
+    }
+
+    /* Light Theme ("宣纸玻璃 · Paper Glass") */
+    [data-theme="light"] {
+      --stage-bg:
+        radial-gradient(920px 540px at 16% 14%, #dce6f5 0%, transparent 60%),
+        radial-gradient(820px 500px at 86% 18%, #f3dfd6 0%, transparent 58%),
+        radial-gradient(900px 600px at 50% 95%, #e6e2d8 0%, transparent 64%),
+        linear-gradient(160deg, #ebe7de 0%, #dcd7cc 100%);
+      --page-bg: #e5e1d8;
+      --toolbar-bg: rgba(255, 255, 255, 0.76);
+      --toolbar-border: rgba(28, 29, 31, 0.10);
+      --toolbar-text: rgba(28, 29, 31, 0.78);
+
+      --panel-tint: rgba(250, 247, 241, 0.76);
+      --panel-rim:
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.90),
+        inset 0 0 0 0.5px rgba(28, 29, 31, 0.11);
+      --panel-shadow:
+        0 32px 80px rgba(24, 25, 28, 0.20),
+        0 8px 22px rgba(24, 25, 28, 0.10);
+
+      --divider: rgba(28, 29, 31, 0.08);
+      --footer-bg: rgba(28, 29, 31, 0.035);
+
+      --text-primary: #1c1d1f;
+      --text-secondary: rgba(28, 29, 31, 0.65);
+      --text-muted: rgba(28, 29, 31, 0.44);
+      --placeholder: rgba(28, 29, 31, 0.35);
+      --icon-muted: rgba(28, 29, 31, 0.46);
+
+      --accent: #c8472f;
+      --accent-text: #9e321e;
+      --match-highlight: #c8472f;
+
+      --pill-bg: rgba(28, 29, 31, 0.05);
+      --pill-hover-bg: rgba(28, 29, 31, 0.085);
+      --pill-border: rgba(28, 29, 31, 0.09);
+
+      --hover-bg: rgba(28, 29, 31, 0.045);
+      --selected-bg: rgba(200, 71, 47, 0.13);
+      --selected-rim:
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.65),
+        inset 0 0 0 0.5px rgba(200, 71, 47, 0.24);
+
+      --kbd-bg: rgba(28, 29, 31, 0.055);
+      --kbd-border: rgba(28, 29, 31, 0.10);
+      --kbd-text: rgba(28, 29, 31, 0.66);
+    }
+
+    /* Optional Apple Neutral Glass Selection Variant */
+    [data-accent="neutral"] {
+      --selected-bg: rgba(255, 255, 255, 0.115);
+      --selected-rim:
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.22),
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.10);
+      --accent-text: var(--text-primary);
+    }
+    [data-theme="light"][data-accent="neutral"] {
+      --selected-bg: rgba(28, 29, 31, 0.085);
+      --selected-rim:
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.72),
+        inset 0 0 0 0.5px rgba(28, 29, 31, 0.10);
+      --accent-text: var(--text-primary);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background: var(--page-bg);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- Demo Control Bar (outside launcher) ---------- */
+    .demo-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--stage-bg);
+      transition: background 240ms ease;
+    }
+
+    .macos-menubar {
+      height: 28px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: rgba(0, 0, 0, 0.12);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      user-select: none;
+    }
+    [data-theme="light"] .macos-menubar {
+      background: rgba(255, 255, 255, 0.36);
+    }
+    .menubar-left, .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .menubar-bold {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .demo-controls {
+      margin: 18px auto 0;
+      padding: 7px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--toolbar-bg);
+      border: 0.5px solid var(--toolbar-border);
+      border-radius: 999px;
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      z-index: 10;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ctrl-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--divider);
+      margin: 0 4px;
+    }
+    .ctrl-btn {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 5px 12px;
+      background: transparent;
+      color: var(--toolbar-text);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .ctrl-btn:hover {
+      background: var(--hover-bg);
+    }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ---------- Launcher Stage ---------- */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 44px 20px 60px;
+    }
+
+    /* ---------- The Tao Launcher Panel ---------- */
+    .panel {
+      width: 760px;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel-tint);
+      backdrop-filter: blur(42px) saturate(185%);
+      -webkit-backdrop-filter: blur(42px) saturate(185%);
+      box-shadow: var(--panel-rim), var(--panel-shadow);
+      border-radius: 16px;
+      overflow: hidden;
+      user-select: none;
+      transition: box-shadow 180ms ease, background 180ms ease;
+    }
+
+    /* Search Header */
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 60px;
+      padding: 13px 18px;
+      border-bottom: 0.5px solid var(--divider);
+    }
+
+    .stroke-icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .search-icon {
+      width: 20px;
+      height: 20px;
+      flex: none;
+      color: var(--icon-muted);
+      transition: color 120ms ease;
+    }
+    .search-row:focus-within .search-icon {
+      color: var(--accent);
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 20px;
+      font-weight: 400;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      caret-color: var(--accent);
+    }
+    .search-input::placeholder {
+      color: var(--placeholder);
+    }
+
+    .clear-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: default;
+    }
+    .clear-btn:hover {
+      background: var(--pill-hover-bg);
+      color: var(--text-primary);
+    }
+
+    .scope-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: none;
+      padding: 4px 10px;
+      border: 0.5px solid var(--pill-border);
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: default;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .scope-pill:hover {
+      background: var(--pill-hover-bg);
+      color: var(--text-primary);
+    }
+    .scope-pill svg {
+      width: 11px;
+      height: 11px;
+      color: var(--icon-muted);
+    }
+
+    /* Scrollable Content Body (Dynamic height up to 440px) */
+    .panel-body {
+      max-height: 440px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    /* Section Header */
+    .section-block {
+      padding: 10px 12px 10px;
+    }
+    .section-block + .section-block {
+      border-top: 0.5px solid var(--divider);
+      padding-top: 9px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 8px;
+    }
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text-muted);
+    }
+    .section-action {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font: inherit;
+      font-size: 11px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background 100ms ease, color 100ms ease;
+    }
+    .section-action:hover {
+      background: var(--hover-bg);
+      color: var(--text-secondary);
+    }
+
+    /* ---------- Top-Level App Icon Grid (8 columns × up to 2 rows) ---------- */
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .app-tile {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      padding: 10px 4px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      color: inherit;
+      font: inherit;
+      cursor: default;
+      transition: background 80ms ease, transform 80ms ease;
+    }
+    .app-tile:hover:not(.selected) {
+      background: var(--hover-bg);
+    }
+    .app-tile.selected {
+      background: var(--selected-bg);
+      box-shadow: var(--selected-rim);
+    }
+    .app-tile:active {
+      transform: scale(0.97);
+    }
+
+    /* macOS Squircle 44x44 Icon */
+    .squircle-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10.5px;
+      display: grid;
+      place-items: center;
+      position: relative;
+      flex: none;
+      box-shadow:
+        inset 0 0.75px 0 rgba(255, 255, 255, 0.32),
+        inset 0 0 0 0.5px rgba(0, 0, 0, 0.12),
+        0 4px 10px rgba(0, 0, 0, 0.22);
+    }
+    .squircle-icon svg {
+      width: 25px;
+      height: 25px;
+    }
+
+    .app-label {
+      width: 100%;
+      padding: 0 2px;
+      font-size: 11.5px;
+      font-weight: 450;
+      line-height: 1.28;
+      color: var(--text-secondary);
+      text-align: center;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+    .app-tile.selected .app-label {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* ---------- Lower Section: File & Command Rows ---------- */
+    .row-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .list-row {
+      appearance: none;
+      width: 100%;
+      min-height: 44px;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 11px;
+      cursor: default;
+      transition: background 80ms ease;
+    }
+    .list-row:hover:not(.selected) {
+      background: var(--hover-bg);
+    }
+    .list-row.selected {
+      background: var(--selected-bg);
+      box-shadow: var(--selected-rim);
+    }
+
+    .ext-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 6.5px;
+      border: 0.5px solid var(--pill-border);
+      background: var(--pill-bg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+    .ext-badge.kind-plugin {
+      color: var(--accent);
+      border-color: rgba(226, 99, 77, 0.28);
+      background: rgba(226, 99, 77, 0.10);
+    }
+    .list-row.selected .ext-badge {
+      border-color: rgba(226, 99, 77, 0.34);
+      color: var(--accent-text);
+    }
+
+    .row-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .row-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row-sub {
+      font-size: 11.5px;
+      line-height: 1.3;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .list-row.selected .row-sub {
+      color: var(--text-secondary);
+    }
+
+    mark {
+      background: transparent;
+      color: var(--match-highlight);
+      font-weight: 600;
+    }
+
+    .row-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: none;
+    }
+    .row-kind {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .row-hint {
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 0.5px solid rgba(226, 99, 77, 0.28);
+      background: rgba(226, 99, 77, 0.12);
+      color: var(--accent-text);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    [data-accent="neutral"] .row-hint {
+      border-color: var(--pill-border);
+      background: var(--pill-bg);
+    }
+
+    .empty-state {
+      padding: 46px 24px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+      padding: 0 16px;
+      border-top: 0.5px solid var(--divider);
+      background: var(--footer-bg);
+      color: var(--text-muted);
+      font-size: 11.5px;
+    }
+    .keys {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .keys span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      padding: 2px 5px;
+      border-radius: 4.5px;
+      border: 0.5px solid var(--kbd-border);
+      background: var(--kbd-bg);
+      color: var(--kbd-text);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1.1;
+    }
+    .status-count {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Toast feedback when pressing Enter in demo */
+    .toast {
+      margin-top: 18px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--toolbar-bg);
+      border: 0.5px solid var(--toolbar-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: var(--text-primary);
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 150ms ease, transform 150ms ease;
+      pointer-events: none;
+    }
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .demo-caption {
+      margin-top: 14px;
+      max-width: 760px;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body data-theme="dark" data-accent="neutral">
+  <div class="demo-shell">
+    <!-- Simulated macOS Menu Bar -->
+    <div class="macos-menubar">
+      <div class="menubar-left">
+        <span class="menubar-bold"></span>
+        <span class="menubar-bold">Finder</span>
+        <span>文件</span>
+        <span>编辑</span>
+        <span>显示</span>
+        <span>前往</span>
+        <span>窗口</span>
+      </div>
+      <div class="menubar-right">
+        <span>Tao ⌥Space</span>
+        <span>12月7日 周一 15:49</span>
+      </div>
+    </div>
+
+    <!-- Interactive Demo Switcher -->
+    <div class="demo-controls" role="toolbar" aria-label="样式样例切换">
+      <div class="ctrl-group">
+        <button class="ctrl-btn active" data-preset="idle" type="button">
+          1. 非搜索态（最近使用 · 2行图标）
+        </button>
+        <button class="ctrl-btn" data-preset="mixed" type="button">
+          2. 搜索态（顶部应用图标 + 下方文件行）
+        </button>
+        <button class="ctrl-btn" data-preset="files" type="button">
+          3. 搜索态（仅文件命中）
+        </button>
+      </div>
+      <span class="ctrl-sep"></span>
+      <div class="ctrl-group">
+        <button class="ctrl-btn" id="themeBtn" type="button">切换：宣纸浅色</button>
+        <button class="ctrl-btn" id="accentBtn" type="button">高亮：温润朱砂</button>
+      </div>
+    </div>
+
+    <!-- Main Stage -->
+    <main class="stage">
+      <div class="panel" role="dialog" aria-label="Tao 启动器样例">
+        <!-- Search Input Row -->
+        <header class="search-row">
+          <svg class="search-icon stroke-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="6.4" />
+            <path d="M15.6 15.6 20.5 20.5" />
+          </svg>
+          <input
+            id="searchInput"
+            class="search-input"
+            type="text"
+            placeholder="搜索应用、文件、剪贴板或插件…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="clearBtn" class="clear-btn" type="button" title="清空" hidden>×</button>
+          <button id="scopeBtn" class="scope-pill" type="button">
+            <span id="scopeLabel">全部</span>
+            <svg class="stroke-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 10l4 4 4-4" />
+            </svg>
+          </button>
+        </header>
+
+        <!-- Dynamic Body: Top App Grid + Bottom File/Item Rows -->
+        <div id="panelBody" class="panel-body"></div>
+
+        <!-- Contextual Footer -->
+        <footer class="footer">
+          <div id="footerKeys" class="keys"></div>
+          <span id="statusCount" class="status-count"></span>
+        </footer>
+      </div>
+
+      <div id="toast" class="toast"></div>
+
+      <p class="demo-caption">
+        可直接输入体验实时过滤（试试输入 <code>we</code>、<code>wx</code>、<code>tao</code>、<code>json</code> 或清空），支持键盘
+        <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 在<strong>顶部图标宫格</strong>与<strong>下方文件行</strong>之间无缝跨区移动，<kbd>↩</kbd> 触发执行，<kbd>⎋</kbd> 清空回退。
+      </p>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const GRID_COLS = 8;
+      const IDLE_MAX_ROWS = 2; // 非搜索态默认只展示两行（16个最近使用）
+
+      // 18 Realistic macOS Recent Apps (first 16 shown in 2 rows; expandable)
+      const APPS = [
+        {
+          id: "app:wechat",
+          name: "微信",
+          aliases: ["wechat", "weixin", "wx"],
+          bg: "linear-gradient(180deg, #52d869 0%, #2cb946 100%)",
+          fg: "#ffffff",
+          svg: '<circle cx="9.5" cy="10.5" r="5.2" fill="currentColor"/><circle cx="15.2" cy="13.5" r="4.3" fill="rgba(255,255,255,0.88)"/>',
+        },
+        {
+          id: "app:weread",
+          name: "微信读书",
+          aliases: ["weread", "wxds", "weixin"],
+          bg: "linear-gradient(180deg, #58b2ff 0%, #2d82f6 100%)",
+          fg: "#ffffff",
+          svg: '<path d="M5.5 7.5c3 0 5.2.9 6.5 2.2 1.3-1.3 3.5-2.2 6.5-2.2v9.5c-3 0-5.2.8-6.5 2-1.3-1.2-3.5-2-6.5-2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
+        },
+        {
+          id: "app:safari",
+          name: "Safari",
+          aliases: ["browser", "liulanqi", "saf"],
+          bg: "linear-gradient(180deg, #4cc3ff 0%, #1775f2 100%)",
+          fg: "#ffffff",
+          svg: '<circle cx="12" cy="12" r="7.8" fill="none" stroke="currentColor" stroke-width="1.6"/><polygon points="15.8,8.2 13.3,13.3 8.2,15.8 10.7,10.7" fill="currentColor"/>',
+        },
+        {
+          id: "app:vscode",
+          name: "Visual Studio Code",
+          aliases: ["vscode", "code", "vsc", "weiruan"],
+          bg: "linear-gradient(180deg, #2b3240 0%, #1c2029 100%)",
+          fg: "#3da9fc",
+          svg: '<path d="M16.5 4.8 9.2 12l7.3 7.2 2.5-1.2V6zM9.2 12 5.2 8.4 3.8 9.6 6.8 12l-3 2.4 1.4 1.2z" fill="currentColor"/>',
+        },
+        {
+          id: "app:terminal",
+          name: "终端",
+          aliases: ["terminal", "iterm", "zd", "shell"],
+          bg: "linear-gradient(180deg, #32353d 0%, #191b20 100%)",
+          fg: "#f2ede4",
+          svg: '<path d="M6.5 8.5 10.5 12l-4 3.5M12 15.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+        },
+        {
+          id: "app:finder",
+          name: "访达",
+          aliases: ["finder", "fd", "files"],
+          bg: "linear-gradient(180deg, #64c7ff 0%, #247cf0 100%)",
+          fg: "#ffffff",
+          svg: '<path d="M12.5 5.5c-1.4 2.8-1.8 5.6-1.4 8h2.3c-.2 1.8.2 3.4 1.1 4.8M8.2 9.5v1.3M15.8 9.5v1.3M8.5 15.2c2.1 1.6 4.9 1.6 7 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+        },
+        {
+          id: "app:activity",
+          name: "活动监视器",
+          aliases: ["activity monitor", "hdjsq", "cpu"],
+          bg: "linear-gradient(180deg, #272b30 0%, #15181b 100%)",
+          fg: "#44e095",
+          svg: '<path d="M3.8 12.5h3.6l2.1-5.2 3.2 9.4 2.4-6.2 1.7 2h3.4" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>',
+        },
+        {
+          id: "app:figma",
+          name: "Figma",
+          aliases: ["design", "sheji", "ui", "fig"],
+          bg: "linear-gradient(180deg, #33353d 0%, #1e1f25 100%)",
+          fg: "#ff7262",
+          svg: '<circle cx="14.5" cy="12" r="2.5" fill="#1abcfe"/><path d="M9.5 4.5h2.5v5H9.5a2.5 2.5 0 0 1 0-5z" fill="#f24e1e"/><path d="M12 4.5h2.5a2.5 2.5 0 0 1 0 5H12z" fill="#ff7262"/><path d="M9.5 9.5H12v5H9.5a2.5 2.5 0 0 1 0-5z" fill="#a259ff"/><path d="M9.5 14.5H12V17a2.5 2.5 0 1 1-2.5-2.5z" fill="#0acf83"/>',
+        },
+        {
+          id: "app:notes",
+          name: "备忘录",
+          aliases: ["notes", "bwl", "memo", "tao"],
+          bg: "linear-gradient(180deg, #ffd84d 0%, #f4b41a 100%)",
+          fg: "#3d2f05",
+          svg: '<path d="M6 8.5h12M6 12.5h12M6 16.5h7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+        },
+        {
+          id: "app:telegram",
+          name: "Telegram",
+          aliases: ["tg", "chat", "dianbao"],
+          bg: "linear-gradient(180deg, #42b8f6 0%, #1d8ee0 100%)",
+          fg: "#ffffff",
+          svg: '<path d="M18.5 6.5 5.2 11.7l4.2 1.6 1.7 4.5 2.5-2.5 3.4 2.5z" fill="currentColor"/>',
+        },
+        {
+          id: "app:bilibili",
+          name: "哔哩哔哩",
+          aliases: ["bilibili", "blbl", "b站"],
+          bg: "linear-gradient(180deg, #ff749b 0%, #f24d81 100%)",
+          fg: "#ffffff",
+          svg: '<rect x="5.5" y="7.8" width="13" height="9.8" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 5.2 11 7.6M15 5.2 13 7.6M9.3 11.5v2M14.7 11.5v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+        },
+        {
+          id: "app:settings",
+          name: "系统设置",
+          aliases: ["system settings", "preferences", "xtsz"],
+          bg: "linear-gradient(180deg, #989ea8 0%, #686e78 100%)",
+          fg: "#ffffff",
+          svg: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2.4 2.4"/>',
+        },
+        {
+          id: "app:music",
+          name: "音乐",
+          aliases: ["music", "apple music", "yy"],
+          bg: "linear-gradient(180deg, #ff5f78 0%, #fa2849 100%)",
+          fg: "#ffffff",
+          svg: '<path d="M10 16.2V7.8l7-1.6v8.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.4" cy="16.4" r="2" fill="currentColor"/><circle cx="15.4" cy="14.8" r="2" fill="currentColor"/>',
+        },
+        {
+          id: "app:calendar",
+          name: "日历",
+          aliases: ["calendar", "rl", "date"],
+          bg: "linear-gradient(180deg, #ffffff 0%, #e9e6df 100%)",
+          fg: "#d93b2b",
+          svg: '<text x="12" y="16.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1c1d1f" font-family="-apple-system, sans-serif">7</text><rect x="5" y="5" width="14" height="3.2" rx="1.2" fill="currentColor"/>',
+        },
+        {
+          id: "app:xcode",
+          name: "Xcode",
+          aliases: ["swift", "apple", "ios", "xc"],
+          bg: "linear-gradient(180deg, #3fb4ff 0%, #146ef0 100%)",
+          fg: "#ffffff",
+          svg: '<path d="M8 16.8 15.8 9M13.6 6.8l3.6 3.6-1.8 1.8-3.6-3.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+        },
+        {
+          id: "app:json-plugin",
+          name: "JSON 格式化",
+          aliases: ["json", "format", "plugin", "tao"],
+          bg: "linear-gradient(180deg, #e2634d 0%, #c1442e 100%)",
+          fg: "#ffffff",
+          svg: '<path d="M9.5 7.5c-1.4 0-2 .6-2 1.8v1.2c0 .8-.5 1.5-1.3 1.5.8 0 1.3.7 1.3 1.5v1.2c0 1.2.6 1.8 2 1.8M14.5 7.5c1.4 0 2 .6 2 1.8v1.2c0 .8.5 1.5 1.3 1.5-.8 0-1.3.7-1.3 1.5v1.2c0 1.2-.6 1.8-2 1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+        },
+        {
+          id: "app:mail",
+          name: "邮件",
+          aliases: ["mail", "yj", "email"],
+          bg: "linear-gradient(180deg, #4dbdff 0%, #1d7ef2 100%)",
+          fg: "#ffffff",
+          svg: '<rect x="4.8" y="6.8" width="14.4" height="10.4" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 7.8 12 12.6l6.5-4.8" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+        },
+        {
+          id: "app:preview",
+          name: "预览",
+          aliases: ["preview", "yl", "pdf"],
+          bg: "linear-gradient(180deg, #5ca8ff 0%, #2b6be4 100%)",
+          fg: "#ffffff",
+          svg: '<circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
+        },
+      ];
+
+      // Files & Other Row Items (shown below apps in search mode)
+      const FILES = [
+        {
+          id: "file:1",
+          ext: "html",
+          kind: "文件",
+          hint: "打开 ↩",
+          title: "tao-design-spec.html",
+          subtitle: "~/workspace/dev_code/tao-launcher/design",
+          keywords: ["tao", "design", "spec", "we", "html"],
+        },
+        {
+          id: "file:2",
+          ext: "md",
+          kind: "文件",
+          hint: "打开 ↩",
+          title: "weread-reading-notes.md",
+          subtitle: "iCloud Drive/微信读书笔记",
+          keywords: ["we", "weread", "wx", "微信", "notes", "md"],
+        },
+        {
+          id: "file:3",
+          ext: "ts",
+          kind: "文件",
+          hint: "打开 ↩",
+          title: "web-plugin-bridge.ts",
+          subtitle: "~/workspace/dev_code/tao-launcher/packages/plugin-sdk",
+          keywords: ["we", "web", "plugin", "tao", "ts"],
+        },
+        {
+          id: "file:4",
+          ext: "json",
+          kind: "文件",
+          hint: "打开 ↩",
+          title: "plugin.json",
+          subtitle: "~/workspace/dev_code/tao-launcher/plugins/examples/json-format",
+          keywords: ["json", "plugin", "tao", "format"],
+        },
+        {
+          id: "file:5",
+          ext: "md",
+          kind: "文件",
+          hint: "打开 ↩",
+          title: "architecture.md",
+          subtitle: "~/workspace/dev_code/tao-launcher/docs",
+          keywords: ["tao", "arch", "spec", "docs", "md"],
+        },
+        {
+          id: "file:6",
+          ext: "pdf",
+          kind: "文件",
+          hint: "打开 ↩",
+          title: "Apple-HIG-macOS-Panels-Spec.pdf",
+          subtitle: "~/Downloads",
+          keywords: ["apple", "spec", "design", "pdf", "hig"],
+        },
+      ];
+
+      const searchInput = document.getElementById("searchInput");
+      const clearBtn = document.getElementById("clearBtn");
+      const panelBody = document.getElementById("panelBody");
+      const footerKeys = document.getElementById("footerKeys");
+      const statusCount = document.getElementById("statusCount");
+      const toast = document.getElementById("toast");
+      const themeBtn = document.getElementById("themeBtn");
+      const accentBtn = document.getElementById("accentBtn");
+      const presetBtns = document.querySelectorAll("[data-preset]");
+
+      const scopeBtn = document.getElementById("scopeBtn");
+      const scopeLabel = document.getElementById("scopeLabel");
+      const SCOPES = ["全部", "应用", "文件"];
+      let scopeIdx = 0;
+      let lastMouseX = -1;
+      let lastMouseY = -1;
+      let expandedIdle = false;
+      // Selection state: { zone: 'apps' | 'rows', index: number }
+      let selection = { zone: "apps", index: 0 };
+      let currentApps = [];
+      let currentRows = [];
+      let toastTimer;
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function highlightMatch(text, query) {
+        const clean = escapeHtml(text);
+        if (!query) return clean;
+        const idx = clean.toLowerCase().indexOf(query.toLowerCase());
+        if (idx === -1) return clean;
+        return (
+          clean.slice(0, idx) +
+          "<mark>" +
+          clean.slice(idx, idx + query.length) +
+          "</mark>" +
+          clean.slice(idx + query.length)
+        );
+      }
+
+      function computeResults() {
+        const q = searchInput.value.trim().toLowerCase();
+        const activeScope = SCOPES[scopeIdx];
+        clearBtn.hidden = q.length === 0;
+
+        if (!q && activeScope !== "文件") {
+          // 1. 非搜索状态：只展示最近使用应用（默认两行 = 16 个）
+          const limit = expandedIdle ? APPS.length : GRID_COLS * IDLE_MAX_ROWS;
+          currentApps = APPS.slice(0, limit);
+          currentRows = [];
+        } else {
+          // 2. 搜索状态：最顶级展示匹配应用（图标宫格，最多两行），下方按行展示文件
+          currentApps =
+            activeScope === "文件"
+              ? []
+              : APPS.filter(
+                  (app) =>
+                    !q ||
+                    app.name.toLowerCase().includes(q) ||
+                    app.aliases.some((alias) => alias.includes(q)),
+                ).slice(0, GRID_COLS * 2);
+
+          currentRows =
+            activeScope === "应用"
+              ? []
+              : FILES.filter(
+                  (file) =>
+                    !q ||
+                    file.title.toLowerCase().includes(q) ||
+                    file.subtitle.toLowerCase().includes(q) ||
+                    file.keywords.some((kw) => kw.includes(q)),
+                );
+        }
+
+        // Normalize selection into available zone
+        if (currentApps.length > 0 && selection.zone === "apps") {
+          selection.index = Math.min(selection.index, currentApps.length - 1);
+        } else if (currentApps.length > 0 && currentRows.length === 0) {
+          selection = { zone: "apps", index: 0 };
+        } else if (currentApps.length === 0 && currentRows.length > 0) {
+          selection = {
+            zone: "rows",
+            index:
+              selection.zone === "rows"
+                ? Math.min(selection.index, currentRows.length - 1)
+                : 0,
+          };
+        } else if (selection.zone === "rows" && currentRows.length > 0) {
+          selection.index = Math.min(selection.index, currentRows.length - 1);
+        } else {
+          selection = { zone: "apps", index: 0 };
+        }
+      }
+
+      function render() {
+        const q = searchInput.value.trim();
+        let html = "";
+
+        if (currentApps.length === 0 && currentRows.length === 0) {
+          html = `<div class="empty-state">没有找到与 “${escapeHtml(q)}” 匹配的应用或文件</div>`;
+        } else {
+          // Top Zone: App Icon Grid
+          if (currentApps.length > 0) {
+            const sectionTitle = q ? `应用` : `最近使用`;
+            const rightAction = !q
+              ? `<button class="section-action" id="expandToggle" type="button">${
+                  expandedIdle ? "收起" : `展开 (${APPS.length})`
+                }</button>`
+              : `<span class="section-title">${currentApps.length} 项</span>`;
+
+            html += `
+              <section class="section-block" aria-label="${sectionTitle}">
+                <div class="section-header">
+                  <span class="section-title">${sectionTitle}</span>
+                  ${rightAction}
+                </div>
+                <div class="app-grid" role="listbox">
+                  ${currentApps
+                    .map((app, idx) => {
+                      const isSel =
+                        selection.zone === "apps" && selection.index === idx;
+                      return `
+                        <button
+                          class="app-tile ${isSel ? "selected" : ""}"
+                          type="button"
+                          data-zone="apps"
+                          data-index="${idx}"
+                        >
+                          <span class="squircle-icon" style="background:${app.bg};color:${app.fg}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">${app.svg}</svg>
+                          </span>
+                          <span class="app-label">${highlightMatch(app.name, q)}</span>
+                        </button>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              </section>
+            `;
+          }
+
+          // Bottom Zone: File List Rows
+          if (currentRows.length > 0) {
+            html += `
+              <section class="section-block" aria-label="文件">
+                <div class="section-header">
+                  <span class="section-title">文件</span>
+                  <span class="section-title">${currentRows.length} 项</span>
+                </div>
+                <div class="row-list" role="listbox">
+                  ${currentRows
+                    .map((row, idx) => {
+                      const isSel =
+                        selection.zone === "rows" && selection.index === idx;
+                      return `
+                        <button
+                          class="list-row ${isSel ? "selected" : ""}"
+                          type="button"
+                          data-zone="rows"
+                          data-index="${idx}"
+                        >
+                          <span class="ext-badge">${escapeHtml(row.ext)}</span>
+                          <span class="row-main">
+                            <span class="row-title">${highlightMatch(row.title, q)}</span>
+                            <span class="row-sub">${highlightMatch(row.subtitle, q)}</span>
+                          </span>
+                          <span class="row-meta">
+                            <span class="row-kind">${row.kind}</span>
+                            ${isSel ? `<span class="row-hint">${row.hint}</span>` : ""}
+                          </span>
+                        </button>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              </section>
+            `;
+          }
+        }
+
+        panelBody.innerHTML = html;
+
+        const expandToggle = document.getElementById("expandToggle");
+        if (expandToggle) {
+          expandToggle.addEventListener("click", () => {
+            expandedIdle = !expandedIdle;
+            computeResults();
+            render();
+            searchInput.focus();
+          });
+        }
+
+        // Contextual footer hints
+        if (selection.zone === "apps" && currentApps.length > 0) {
+          footerKeys.innerHTML = `
+            <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd>选择应用</span>
+            <span><kbd>↩</kbd>打开</span>
+            <span><kbd>⌘/</kbd>范围</span>
+            <span><kbd>⎋</kbd>${q ? "清空" : "关闭"}</span>
+          `;
+        } else {
+          footerKeys.innerHTML = `
+            <span><kbd>↑</kbd><kbd>↓</kbd>选择文件</span>
+            <span><kbd>↩</kbd>打开</span>
+            <span><kbd>⌘↵</kbd>在访达中显示</span>
+            <span><kbd>⎋</kbd>清空</span>
+          `;
+        }
+
+        statusCount.textContent = !q
+          ? `最近使用 ${currentApps.length} 项 · 共 142 应用`
+          : `${currentApps.length} 应用 · ${currentRows.length} 文件`;
+
+        const activeEl = panelBody.querySelector(".selected");
+        if (activeEl) {
+          activeEl.scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      function showToast(message) {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.add("visible");
+        toastTimer = setTimeout(() => toast.classList.remove("visible"), 1600);
+      }
+
+      function activateCurrent() {
+        if (selection.zone === "apps" && currentApps[selection.index]) {
+          showToast(`已打开应用：${currentApps[selection.index].name}`);
+        } else if (selection.zone === "rows" && currentRows[selection.index]) {
+          showToast(`已打开文件：${currentRows[selection.index].title}`);
+        }
+      }
+
+      // Click & hover delegation (ignore synthetic mousemove when cursor hasn't moved)
+      panelBody.addEventListener("mousemove", (event) => {
+        if (event.clientX === lastMouseX && event.clientY === lastMouseY) return;
+        lastMouseX = event.clientX;
+        lastMouseY = event.clientY;
+        const target = event.target.closest("[data-zone]");
+        if (!target) return;
+        const zone = target.dataset.zone;
+        const index = Number(target.dataset.index);
+        if (selection.zone !== zone || selection.index !== index) {
+          selection = { zone, index };
+          render();
+        }
+      });
+
+      function cycleScope() {
+        scopeIdx = (scopeIdx + 1) % SCOPES.length;
+        scopeLabel.textContent = SCOPES[scopeIdx];
+        selection = { zone: "apps", index: 0 };
+        computeResults();
+        render();
+        searchInput.focus();
+      }
+
+      scopeBtn.addEventListener("click", cycleScope);
+
+      panelBody.addEventListener("click", (event) => {
+        const target = event.target.closest("[data-zone]");
+        if (!target) return;
+        selection = {
+          zone: target.dataset.zone,
+          index: Number(target.dataset.index),
+        };
+        render();
+        activateCurrent();
+        searchInput.focus();
+      });
+
+      // 2D App Grid + 1D File List seamless keyboard navigation
+      window.addEventListener("keydown", (event) => {
+        if (event.isComposing) return;
+
+        if (event.metaKey && event.key === "/") {
+          event.preventDefault();
+          cycleScope();
+          return;
+        }
+
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (searchInput.value) {
+            searchInput.value = "";
+            selection = { zone: "apps", index: 0 };
+            syncPresetHighlight("idle");
+            computeResults();
+            render();
+          } else {
+            showToast("面板已收起（焦点恢复至原前台应用）");
+          }
+          return;
+        }
+
+        if (event.key === "Enter") {
+          event.preventDefault();
+          activateCurrent();
+          return;
+        }
+
+        if (selection.zone === "apps" && currentApps.length > 0) {
+          const atInputEnd =
+            searchInput.selectionStart === searchInput.value.length &&
+            searchInput.selectionEnd === searchInput.value.length;
+
+          if (event.key === "ArrowRight" && (!searchInput.value || atInputEnd)) {
+            event.preventDefault();
+            if (selection.index + 1 < currentApps.length) {
+              selection.index += 1;
+              render();
+            } else if (currentRows.length > 0) {
+              selection = { zone: "rows", index: 0 };
+              render();
+            }
+            return;
+          }
+
+          if (
+            event.key === "ArrowLeft" &&
+            (!searchInput.value || selection.index > 0)
+          ) {
+            if (selection.index > 0) {
+              event.preventDefault();
+              selection.index -= 1;
+              render();
+            }
+            return;
+          }
+
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            const nextRowIdx = selection.index + GRID_COLS;
+            const currentRow = Math.floor(selection.index / GRID_COLS);
+            const lastRow = Math.floor((currentApps.length - 1) / GRID_COLS);
+
+            if (currentRow < lastRow) {
+              selection.index = Math.min(nextRowIdx, currentApps.length - 1);
+            } else if (currentRows.length > 0) {
+              selection = { zone: "rows", index: 0 };
+            } else {
+              selection.index = selection.index % GRID_COLS;
+            }
+            render();
+            return;
+          }
+
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            if (selection.index >= GRID_COLS) {
+              selection.index -= GRID_COLS;
+              render();
+            } else if (currentRows.length > 0) {
+              selection = { zone: "rows", index: currentRows.length - 1 };
+              render();
+            }
+            return;
+          }
+        } else if (selection.zone === "rows" && currentRows.length > 0) {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            if (selection.index + 1 < currentRows.length) {
+              selection.index += 1;
+            } else if (currentApps.length > 0) {
+              selection = { zone: "apps", index: 0 };
+            } else {
+              selection.index = 0;
+            }
+            render();
+            return;
+          }
+
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            if (selection.index > 0) {
+              selection.index -= 1;
+            } else if (currentApps.length > 0) {
+              // Return to first item of the bottom-most app grid row
+              const lastRowStart =
+                Math.floor((currentApps.length - 1) / GRID_COLS) * GRID_COLS;
+              selection = { zone: "apps", index: lastRowStart };
+            } else {
+              selection.index = currentRows.length - 1;
+            }
+            render();
+            return;
+          }
+        }
+      });
+
+      searchInput.addEventListener("input", () => {
+        selection = { zone: "apps", index: 0 };
+        syncPresetHighlight(null);
+        computeResults();
+        render();
+      });
+
+      clearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        selection = { zone: "apps", index: 0 };
+        syncPresetHighlight("idle");
+        computeResults();
+        render();
+        searchInput.focus();
+      });
+
+      function syncPresetHighlight(activePreset) {
+        presetBtns.forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.preset === activePreset);
+        });
+      }
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const preset = btn.dataset.preset;
+          syncPresetHighlight(preset);
+          expandedIdle = false;
+          if (preset === "idle") {
+            searchInput.value = "";
+          } else if (preset === "mixed") {
+            searchInput.value = "we";
+          } else if (preset === "files") {
+            searchInput.value = "spec";
+          }
+          selection = { zone: "apps", index: 0 };
+          computeResults();
+          render();
+          searchInput.focus();
+        });
+      });
+
+      themeBtn.addEventListener("click", () => {
+        const next = document.body.dataset.theme === "dark" ? "light" : "dark";
+        document.body.dataset.theme = next;
+        themeBtn.textContent =
+          next === "dark" ? "切换：宣纸浅色" : "切换：砚墨深色";
+        searchInput.focus();
+      });
+
+      accentBtn.addEventListener("click", () => {
+        const next =
+          document.body.dataset.accent === "vermilion" ? "neutral" : "vermilion";
+        document.body.dataset.accent = next;
+        accentBtn.textContent =
+          next === "vermilion" ? "高亮：温润朱砂" : "高亮：Apple 中性灰";
+        searchInput.focus();
+      });
+
+      // Boot
+      computeResults();
+      render();
+      searchInput.focus();
+    })();
+  </script>
+</body>
+</html>

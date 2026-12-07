@@ -3,62 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>JSON 格式化</title>
 <style>
   :root {
-    color-scheme: dark;
+    --text: rgba(255, 255, 255, 0.92);
+    --muted: rgba(255, 255, 255, 0.48);
+    --surface: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.10);
+    --focus: rgba(255, 255, 255, 0.30);
+    --btn-bg: rgba(255, 255, 255, 0.07);
+    --btn-hover: rgba(255, 255, 255, 0.12);
+
+    color-scheme: light dark;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
-    color: #f2ede4;
-    background: #181a1f;
+    color: var(--text);
+    background: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --text: rgba(18, 19, 22, 0.92);
+      --muted: rgba(18, 19, 22, 0.46);
+      --surface: rgba(0, 0, 0, 0.04);
+      --border: rgba(0, 0, 0, 0.09);
+      --focus: rgba(0, 0, 0, 0.24);
+      --btn-bg: rgba(0, 0, 0, 0.05);
+      --btn-hover: rgba(0, 0, 0, 0.09);
+    }
   }
   * { box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; margin: 0; }
+  html, body { width: 100%; height: 100%; margin: 0; background: transparent; }
   body {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background:
-      radial-gradient(500px 240px at 18% -20%, rgba(224,96,74,.08), transparent 62%),
-      #181a1f;
   }
   main {
     display: grid;
-    grid-template-rows: minmax(120px, 1fr) auto minmax(120px, 1fr);
+    grid-template-rows: minmax(110px, 1fr) auto minmax(110px, 1fr);
     gap: 10px;
     flex: 1;
     min-height: 0;
-    padding: 14px 16px 16px;
+    padding: 12px 14px 14px;
   }
   textarea, pre {
     width: 100%;
     min-height: 0;
     margin: 0;
     padding: 10px 12px;
-    border: 1px solid rgba(255,255,255,.08);
-    border-radius: 9px;
-    background: rgba(255,255,255,.025);
-    color: #d7d1c6;
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
     font-family: "SF Mono", Menlo, Consolas, monospace;
-    font-size: 11px;
-    line-height: 1.7;
+    font-size: 12px;
+    line-height: 1.65;
     resize: none;
     outline: none;
   }
-  textarea:focus { border-color: rgba(224,96,74,.45); }
-  pre { overflow: auto; color: #b9b3a8; }
+  textarea:focus { border-color: var(--focus); }
+  pre { overflow: auto; opacity: 0.88; }
   .actions { display: flex; align-items: center; gap: 8px; }
   button {
-    border: 1px solid rgba(255,255,255,.1);
-    border-radius: 6px;
-    background: rgba(255,255,255,.04);
-    color: #d7d1c6;
+    border: 0.5px solid var(--border);
+    border-radius: 7px;
+    background: var(--btn-bg);
+    color: var(--text);
     font: inherit;
-    font-size: 10.5px;
-    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 12px;
     cursor: default;
+    transition: background 100ms ease;
   }
-  button:hover { border-color: rgba(224,96,74,.4); color: #f0b9ac; }
-  #status { margin-left: auto; color: #8c877d; font-size: 10px; }
+  button:hover { background: var(--btn-hover); }
+  #status { margin-left: auto; color: var(--muted); font-size: 11.5px; }
 </style>
 </head>
 <body>
