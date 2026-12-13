@@ -14,6 +14,16 @@ pub fn open_path(path: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Open an `http://` or `https://` URL in the system default browser.
+pub fn open_external_url(url: &str) -> std::io::Result<()> {
+    let status = Command::new("/usr/bin/open").arg(url).status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!("open failed for {url}")))
+    }
+}
+
 /// Launch an application bundle, falling back to `open_path` for Finder aliases
 /// or wrapper bundles without a standard `Contents` directory.
 pub fn launch_app(path: &Path) -> std::io::Result<()> {

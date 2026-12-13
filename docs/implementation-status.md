@@ -10,7 +10,7 @@
 
 ### 工程与基建
 
-- [x] monorepo：`apps/desktop` + `crates/*` + `plugins/*`
+- [x] monorepo：`apps/desktop` + `crates/*` + `packages/*` + `plugins/*`
 - [x] Tauri v2 + Vue 3 + TypeScript + Vite + pnpm
 - [x] workspace Cargo / pnpm / rust-toolchain
 - [x] CI 基线 `.github/workflows/ci.yml`
@@ -47,7 +47,7 @@
 - [x] 英文名 / 显示名 / bundle 名作为别名，支持中英文混合搜索
 - [x] bundle id / 真实路径去重、拼音全拼/首字母
 - [x] 真实应用图标（NSWorkspace → 96px Retina PNG data URL，主线程生成）
-- [x] 顶部应用区采用 8×2 大图标宫格（44px 原生 Squircle，固定最多两行 16 项：非搜索态仅展示最近使用，搜索态置顶匹配应用）
+- [x] 顶部应用区采用 8 列大图标宫格（44px 原生 Squircle；默认无搜索态扩展至 4 行 32 项常用应用填满面板，混合搜索态置顶 2 行 16 项匹配应用）
 - [x] 下方文件/插件/命令/剪贴板按行分组展示，支持跨区二维/一维键盘导航与命中高亮；非选中行隐藏动作键帽降噪
 - [x] 文件结果用后缀徽标（`md` / `json` / `png` 等）替代通用文件图标
 - [x] 统一搜索结果（应用 / 命令 / 文件 / 剪贴板 / 插件）
@@ -57,7 +57,7 @@
 - [x] 保留 iCloud Drive 与 `~/Library/CloudStorage` 用户文件，分别显示为 `iCloud Drive/…`、`CloudStorage/…`
 - [x] 文件路径用 `~/…` 缩写显示，不暴露完整用户目录
 - [x] `>` / `＞` 命令前缀；`⌘/` 切换 Scope
-- [x] 内置命令：重新索引应用、退出 Tao
+- [x] 内置命令：插件商店、重新索引应用、重载插件、打开插件目录、退出 Tao
 - [x] 应用启动、文件打开、面板收起
 - [x] SQLite（WAL）持久化：
   - `app_usage` 使用次数/最近使用
@@ -78,21 +78,25 @@
 - [ ] 暂停/清空/保留期设置 UI
 - [ ] 粘贴失败提示（独立 HUD 尚未实现）
 
-### 插件（M3 最小切片）
+### 插件（Tao v1 原生插件底座）
 
-- [x] `plugin.json` 加载、entry HTML、路径校验
-- [x] 示例插件 `plugins/examples/json-format`
-- [x] 面板内 iframe（sandbox allow-scripts）
-- [x] MessageChannel 握手
-- [x] 插件 storage get/set（SQLite）
-- [x] 插件结果进入统一搜索
-- [x] 返回按钮 / 插件 Esc → 返回搜索
-- [x] 面板隐藏时卸载插件
-- [x] 插件入口自动聚焦
-- [ ] `.tao` 安装/卸载、签名、市场
-- [ ] 权限弹窗（clipboard/network/openExternal）
-- [ ] 自定义协议 + CSP + 资源隔离
-- [ ] 插件 UI 壳的完整错误/超时/熔断
+- [x] `plugin.json` v1 清单加载（`manifestVersion`/`apiVersion`/`icon`/`permissions`/`networkAllow`/`ui.height`/`devUrl`）与路径安全校验
+- [x] 双目录发现与热重载：内置示例目录 + 用户插件目录（`~/Library/Application Support/app.tao.desktop/plugins/`，同 ID 覆盖内置），支持 `> 重载插件` 与 `> 打开插件目录`
+- [x] `taoplugin://localhost/<id>/<path>` 自定义协议加载多文件插件（ES Modules / CSS / SVG / PNG / WOFF2），强制目录边界、20MB 资源上限与 HTML CSP
+- [x] 官方零依赖 SDK `@tao/plugin-sdk`（TypeScript 类型、自动握手、超时与主题同步）及共享毛玻璃样式 `@tao/plugin-sdk/theme.css`
+- [x] `plugin_bridge` 统一能力与声明式权限校验（方案 B）：
+  - `storage.get` / `set` / `remove` / `keys`（单插件 5MB 总配额）
+  - `clipboard.readText`（过滤隐私剪贴板类型）/ `writeText`
+  - `system.openExternal`（仅限 `http/https`）
+  - `http.fetch`（Rust 侧异步代理，绕过 CORS，校验 `network` 权限与 `networkAllow` 域名/通配符白名单、3 次重定向白名单校验、10s 超时与 5MB 响应上限）
+  - `ui.setHeight` / `ui.toast` / `ui.close`
+- [x] 插件结果支持拼音模糊匹配、自定义插件图标与独立「插件」分组展示
+- [x] 插件 UI 壳 5 秒握手超时熔断（支持一键重新加载或返回搜索）与页内毛玻璃 Toast
+- [x] 多文件示例插件 `plugins/examples/json-format`（双栏编辑、粘贴剪贴板、复制结果、草稿持久化）
+- [x] 返回按钮 / 插件 Esc → 返回搜索；面板隐藏时自动注销激活插件会话
+- [x] 远端插件商店（`> 插件商店` / `store` / 托盘入口）：拉取 `registry.json`（10 分钟缓存 + 可切换仓库源）、权限透明预览、`.tao` SHA-256 校验、防 ZIP 炸弹/路径穿越安全解压、原子安装/更新/卸载与热重载
+- [ ] Ed25519 签名校验
+- [ ] 运行时权限首次授权弹窗与撤销管理 UI
 - [ ] 进程插件
 
 ### 文档
@@ -128,7 +132,7 @@
 ## 3. 已知限制
 
 - **未签名/未公证**：只能本机开发运行，不能直接分发。
-- **插件为最小切片**：HTML 通过 `srcdoc` 内联加载；没有自定义协议/CSP，只开放 storage；插件包不能安装。
+- **插件安全签名与图形化权限撤销尚未补齐**：现已支持远端插件商店一键拉取、SHA-256 校验、`.tao` 原子安装/更新/卸载与热重载，以及 `plugin.json` 声明式权限/域名白名单校验；Ed25519 验签与运行时权限撤销设置页待后续补齐。
 - **剪贴板仅文本**：图片/文件项未实现；粘贴依赖辅助功能权限，未授权时静默降级为复制。
 - **文件搜索**：仅 `mdfind -name`，搜索 `$HOME`；250ms 超时；没有流式结果。
 - **应用图标**：首次启动在主线程为索引中的每个应用生成图标，应用多时启动有成本；后台定时刷新与手动重索引统一复用缓存图标，并在主线程增量补齐新应用图标。

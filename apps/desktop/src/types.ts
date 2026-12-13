@@ -18,10 +18,55 @@ export interface SearchResult {
   score: number;
 }
 
-export interface PluginSource {
+export interface PluginSessionInfo {
   id: string;
   name: string;
-  html: string;
+  entryUrl: string;
+  iconUrl: string | null;
+  requestedHeight: number;
+}
+
+export type StorePluginStatus =
+  | "not_installed"
+  | "installed"
+  | "update_available"
+  | "incompatible";
+
+export interface StorePluginItem {
+  id: string;
+  name: string;
+  version: string;
+  installedVersion: string | null;
+  status: StorePluginStatus;
+  compatible: boolean;
+  incompatibleReason: string | null;
+  isUserInstalled: boolean;
+  isBuiltin: boolean;
+  description: string;
+  author: string;
+  category: string;
+  homepage: string | null;
+  keywords: string[];
+  permissions: string[];
+  permissionReasons: Record<string, string>;
+  networkAllow: string[];
+  iconUrl: string | null;
+  downloadUrl: string;
+  sha256: string;
+  sizeBytes: number;
+}
+
+export interface StoreConfig {
+  registryUrl: string;
+  defaultRegistryUrl: string;
+}
+
+export interface StoreCatalogResponse {
+  registryUrl: string;
+  defaultRegistryUrl: string;
+  updatedAt: string | null;
+  fromCache: boolean;
+  items: StorePluginItem[];
 }
 
 export interface BootstrapInfo {
@@ -39,7 +84,8 @@ export interface HighlightSegment {
 }
 
 export const GRID_COLS = 8;
-export const MAX_APP_GRID_ITEMS = GRID_COLS * 2;
+export const MAX_IDLE_APP_GRID_ITEMS = GRID_COLS * 4;
+export const MAX_SEARCH_APP_GRID_ITEMS = GRID_COLS * 2;
 
 export const KIND_LABELS: Record<ResultKind, string> = {
   app: "应用",

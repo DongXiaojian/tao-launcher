@@ -81,6 +81,30 @@ impl ClipboardReader {
 }
 
 #[cfg(target_os = "macos")]
+pub fn read_public_clipboard_text(max_bytes: usize) -> Option<String> {
+    let pasteboard = NSPasteboard::generalPasteboard();
+    let is_private = pasteboard.types().is_some_and(|types| {
+        types.iter().any(|uti| {
+            let name = uti.to_string();
+            PRIVATE_PASTEBOARD_TYPES.contains(&name.as_str())
+        })
+    });
+    if is_private {
+        return None;
+    }
+
+    let text = pasteboard
+        .stringForType(pasteboard_string_type())?
+        .to_string();
+    (text.len() <= max_bytes).then_some(text)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn read_public_clipboard_text(_max_bytes: usize) -> Option<String> {
+    None
+}
+
+#[cfg(target_os = "macos")]
 pub fn write_clipboard(text: &str) {
     let pasteboard = NSPasteboard::generalPasteboard();
     pasteboard.clearContents();

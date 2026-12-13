@@ -14,9 +14,10 @@ use crate::state::{AppState, MAX_CLIPBOARD_TEXT_BYTES, refresh_app_index};
 pub fn build_tray(app: &mut tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "打开 Tao", true, None::<&str>)?;
     let clipboard = MenuItem::with_id(app, "clipboard", "剪贴板历史", true, None::<&str>)?;
+    let store = MenuItem::with_id(app, "store", "插件商店", true, None::<&str>)?;
     let reindex = MenuItem::with_id(app, "reindex", "重新索引应用", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出 Tao", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &clipboard, &reindex, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &clipboard, &store, &reindex, &quit])?;
 
     let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?;
 
@@ -29,6 +30,10 @@ pub fn build_tray(app: &mut tauri::App) -> tauri::Result<()> {
             "clipboard" => {
                 show_panel(app);
                 let _ = app.emit("panel:scope", "clipboard");
+            }
+            "store" => {
+                show_panel(app);
+                let _ = app.emit("panel:store", ());
             }
             "reindex" => {
                 let handle = app.clone();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   KIND_ICONS,
   KIND_LABELS,
@@ -20,6 +20,15 @@ const emit = defineEmits<{
   leave: [];
   activate: [index: number];
 }>();
+
+const iconFailed = ref(false);
+
+watch(
+  () => props.item.icon,
+  () => {
+    iconFailed.value = false;
+  },
+);
 
 const fileExt = computed(() => getFileExtension(props.item));
 const titleSegments = computed(() =>
@@ -43,8 +52,16 @@ const subtitleSegments = computed(() =>
     @mouseleave="emit('leave')"
     @click="emit('activate', index)"
   >
+    <img
+      v-if="item.icon && !iconFailed"
+      class="row-icon"
+      :src="item.icon"
+      alt=""
+      aria-hidden="true"
+      @error="iconFailed = true"
+    />
     <span
-      v-if="fileExt"
+      v-else-if="fileExt"
       class="glyph-tile file-type-icon"
       :class="{ 'is-long': fileExt.length > 3 }"
       aria-hidden="true"

@@ -1,169 +1,54 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>JSON 格式化</title>
-<style>
-  :root {
-    --text: rgba(255, 255, 255, 0.92);
-    --muted: rgba(255, 255, 255, 0.48);
-    --surface: rgba(255, 255, 255, 0.05);
-    --border: rgba(255, 255, 255, 0.10);
-    --focus: rgba(255, 255, 255, 0.30);
-    --btn-bg: rgba(255, 255, 255, 0.07);
-    --btn-hover: rgba(255, 255, 255, 0.12);
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>JSON 格式化</title>
+    <link rel="stylesheet" href="./theme.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="workspace">
+      <header class="toolbar">
+        <div class="btn-group">
+          <button id="btn-format" class="tao-btn tao-btn-primary" type="button">
+            格式化
+          </button>
+          <button id="btn-minify" class="tao-btn" type="button">压缩</button>
+          <button id="btn-paste" class="tao-btn" type="button">
+            粘贴剪贴板
+          </button>
+          <button id="btn-copy" class="tao-btn" type="button">复制结果</button>
+          <button id="btn-clear" class="tao-btn" type="button">清空</button>
+        </div>
+        <span id="status" class="status">就绪</span>
+      </header>
 
-    color-scheme: light dark;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
-    color: var(--text);
-    background: transparent;
-    -webkit-font-smoothing: antialiased;
-  }
-  @media (prefers-color-scheme: light) {
-    :root {
-      --text: rgba(18, 19, 22, 0.92);
-      --muted: rgba(18, 19, 22, 0.46);
-      --surface: rgba(0, 0, 0, 0.04);
-      --border: rgba(0, 0, 0, 0.09);
-      --focus: rgba(0, 0, 0, 0.24);
-      --btn-bg: rgba(0, 0, 0, 0.05);
-      --btn-hover: rgba(0, 0, 0, 0.09);
-    }
-  }
-  * { box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; margin: 0; background: transparent; }
-  body {
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-  }
-  main {
-    display: grid;
-    grid-template-rows: minmax(110px, 1fr) auto minmax(110px, 1fr);
-    gap: 10px;
-    flex: 1;
-    min-height: 0;
-    padding: 12px 14px 14px;
-  }
-  textarea, pre {
-    width: 100%;
-    min-height: 0;
-    margin: 0;
-    padding: 10px 12px;
-    border: 0.5px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
-    color: var(--text);
-    font-family: "SF Mono", Menlo, Consolas, monospace;
-    font-size: 12px;
-    line-height: 1.65;
-    resize: none;
-    outline: none;
-  }
-  textarea:focus { border-color: var(--focus); }
-  pre { overflow: auto; opacity: 0.88; }
-  .actions { display: flex; align-items: center; gap: 8px; }
-  button {
-    border: 0.5px solid var(--border);
-    border-radius: 7px;
-    background: var(--btn-bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 5px 12px;
-    cursor: default;
-    transition: background 100ms ease;
-  }
-  button:hover { background: var(--btn-hover); }
-  #status { margin-left: auto; color: var(--muted); font-size: 11.5px; }
-</style>
-</head>
-<body>
-  <main>
-    <textarea id="input" spellcheck="false">{"name":"Tao","meaning":"入口","plugins":["json","workflow"]}</textarea>
-    <div class="actions">
-      <button id="format" type="button">格式化</button>
-      <button id="minify" type="button">压缩</button>
-      <span id="status">就绪</span>
-    </div>
-    <pre id="output"></pre>
-  </main>
-<script>
-(() => {
-  const input = document.getElementById("input");
-  const output = document.getElementById("output");
-  const status = document.getElementById("status");
-  let port;
-  let sequence = 0;
-  const pending = new Map();
+      <section class="panes">
+        <div class="pane">
+          <div class="pane-label">
+            <span>输入 JSON</span>
+            <span id="input-meta" class="pane-meta">0 B</span>
+          </div>
+          <textarea
+            id="input"
+            class="tao-textarea editor"
+            spellcheck="false"
+            placeholder="在此粘贴或输入 JSON…"
+          >{"name":"Tao","meaning":"道生一，一生万物","sdk":"@tao/plugin-sdk","features":["taoplugin://","storage","clipboard","http.fetch"]}</textarea>
+        </div>
 
-  function send(method, params) {
-    return new Promise((resolve, reject) => {
-      if (!port) {
-        reject(new Error("bridge not ready"));
-        return;
-      }
-      const id = String(++sequence);
-      pending.set(id, { resolve, reject });
-      port.postMessage({ jsonrpc: "2.0", id, method, params });
-    });
-  }
+        <div class="pane">
+          <div class="pane-label">
+            <span>输出结果</span>
+            <span id="output-meta" class="pane-meta">2 空格缩进</span>
+          </div>
+          <pre id="output" class="tao-code viewer"></pre>
+        </div>
+      </section>
+    </main>
 
-  window.addEventListener("message", (event) => {
-    if (event.data?.type === "tao:init" && event.ports && event.ports[0]) {
-      port = event.ports[0];
-      port.onmessage = (messageEvent) => {
-        const message = messageEvent.data;
-        if (!message || !message.id || !pending.has(message.id)) return;
-        const { resolve, reject } = pending.get(message.id);
-        pending.delete(message.id);
-        if (message.error) reject(new Error(message.error.message || "bridge error"));
-        else resolve(message.result);
-      };
-      port.postMessage({ jsonrpc: "2.0", id: "ready", method: "ready", params: {} });
-      void restoreDraft();
-    }
-  });
-
-  async function restoreDraft() {
-    try {
-      const result = await send("storage.get", { key: "draft" });
-      if (result && typeof result.value === "string" && result.value) {
-        input.value = result.value;
-        format(false);
-      }
-    } catch {
-      // The first run has no draft.
-    }
-  }
-
-  function format(minify) {
-    try {
-      const value = JSON.parse(input.value || "{}");
-      output.textContent = JSON.stringify(value, null, minify ? 0 : 2);
-      status.textContent = "已格式化";
-      void send("storage.set", { key: "draft", value: input.value }).catch(() => {});
-    } catch (error) {
-      output.textContent = String(error);
-      status.textContent = "JSON 无效";
-    }
-  }
-
-  document.getElementById("format").addEventListener("click", () => format(false));
-  document.getElementById("minify").addEventListener("click", () => format(true));
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      void send("ui.close", {}).catch(() => {});
-    }
-  });
-
-  format(false);
-  input.focus();
-})();
-</script>
-</body>
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>

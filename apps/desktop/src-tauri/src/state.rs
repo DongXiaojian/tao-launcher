@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Mutex, RwLock};
 
@@ -50,16 +51,32 @@ pub struct AppState {
     pub apps: RwLock<AppIndex>,
     pub db: StorageDb,
     pub clipboard: RwLock<Vec<ClipItem>>,
-    pub plugins: PluginRegistry,
+    pub plugins: RwLock<PluginRegistry>,
+    pub plugin_roots: Vec<PathBuf>,
+    pub user_plugin_dir: PathBuf,
+    pub active_plugin: Mutex<Option<String>>,
+    pub store_cache: Mutex<Option<crate::plugin_store::StoreCache>>,
+    pub store_inflight: Mutex<HashSet<String>>,
 }
 
-/// Rebuild the app index off the UI thread, carry over cached icons, then
-/// hydrate any newly discovered app icons on the AppKit main thread and notify
-/// the frontend.
+pub fn reload_plugins(state: &AppState) -> usize {
+    let next = PluginRegistry::load_from_roots(&state.plugin_roots);
+    let count = next.len();
+    if let Ok(mut guard) = state.plugins.write() {
+        *guard = next;
+    }
+    count
+}
+
+/// Rebuild the app index and plugin registry off the UI thread, carry over
+/// cached icons, then hydrate any newly discovered app icons on the AppKit main
+/// thread and notify the frontend.
 pub fn refresh_app_index(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
+
+    let _ = reload_plugins(&state);
 
     let mut next_index = AppIndex::scan();
     next_index.apply_usage(&state.db.load_app_usage());

@@ -3,13 +3,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import AppGridTile from "./components/AppGridTile.vue";
 import IconSprite from "./components/IconSprite.vue";
 import PluginHost from "./components/PluginHost.vue";
+import PluginStore from "./components/PluginStore.vue";
 import ResultRow from "./components/ResultRow.vue";
 import {
   createEventRegistry,
   executeItem,
   fetchBootstrap,
-  fetchPluginSource,
   hideLauncherPanel,
+  openPluginSession,
   pasteClipboardItem,
   searchItems,
   setPanelHeight,
@@ -17,18 +18,20 @@ import {
 import {
   GRID_COLS,
   KIND_LABELS,
-  MAX_APP_GRID_ITEMS,
+  MAX_IDLE_APP_GRID_ITEMS,
+  MAX_SEARCH_APP_GRID_ITEMS,
   SCOPE_LABELS,
   SCOPE_ORDER,
   hasCommandPrefix,
   stripCommandPrefix,
-  type PluginSource,
+  type PluginSessionInfo,
   type Scope,
   type SearchResult,
 } from "./types";
 
-const MAX_BODY_HEIGHT = 424;
+const MAX_BODY_HEIGHT = 464;
 const PLUGIN_PANEL_HEIGHT = 500;
+const STORE_PANEL_HEIGHT = 560;
 
 const query = ref("");
 const scope = ref<Scope>("all");
@@ -44,8 +47,11 @@ const headerEl = ref<HTMLElement | null>(null);
 const errorEl = ref<HTMLElement | null>(null);
 const inputEl = ref<HTMLInputElement | null>(null);
 const resultsEl = ref<HTMLDivElement | null>(null);
+const resultsContentEl = ref<HTMLDivElement | null>(null);
 const footerEl = ref<HTMLElement | null>(null);
-const pluginView = ref<PluginSource | null>(null);
+const pluginView = ref<PluginSessionInfo | null>(null);
+const pluginInitialQuery = ref("");
+const storeView = ref(false);
 
 let pluginSequence = 0;
 let enterTimer: ReturnType<typeof setTimeout> | undefined;
@@ -70,30 +76,51 @@ const displayScope = computed<Scope>(() =>
   hasCommandPrefix(query.value) ? "commands" : scope.value,
 );
 
-// Zone 1 (Top): Applications rendered as an 8-column × up-to-2-row icon grid.
+// Zone 1 (Top): Applications rendered as an 8-column icon grid
+// (up to 4 rows / 32 apps when idle or in Apps scope; up to 2 rows / 16 apps during mixed search).
+const maxAppGridItems = computed(() =>
+  isIdle.value || displayScope.value === "apps"
+    ? MAX_IDLE_APP_GRID_ITEMS
+    : MAX_SEARCH_APP_GRID_ITEMS,
+);
+
 const appItems = computed(() =>
   items.value
     .filter((item) => item.kind === "app")
-    .slice(0, MAX_APP_GRID_ITEMS),
+    .slice(0, maxAppGridItems.value),
 );
 
-// Zone 2a (Lower): File results rendered row-by-row right underneath apps.
+// Zone 2a (Lower): Native plugins rendered in their own dedicated section.
+const pluginItems = computed(() =>
+  items.value.filter((item) => item.kind === "plugin"),
+);
+
+// Zone 2b (Lower): File results rendered row-by-row.
 const fileItems = computed(() =>
   items.value.filter((item) => item.kind === "file"),
 );
 
-// Zone 2b (Lower): Commands, plugins and clipboard history rendered row-by-row.
+// Zone 2c (Lower): Commands and clipboard history rendered row-by-row.
 const otherItems = computed(() =>
-  items.value.filter((item) => item.kind !== "app" && item.kind !== "file"),
+  items.value.filter(
+    (item) =>
+      item.kind !== "app" && item.kind !== "plugin" && item.kind !== "file",
+  ),
 );
 
-const fileOffset = computed(() => appItems.value.length);
-const otherOffset = computed(
-  () => appItems.value.length + fileItems.value.length,
+const pluginOffset = computed(() => appItems.value.length);
+const fileOffset = computed(
+  () => pluginOffset.value + pluginItems.value.length,
+);
+const otherOffset = computed(() => fileOffset.value + fileItems.value.length);
+const lowerItemCount = computed(
+  () =>
+    pluginItems.value.length + fileItems.value.length + otherItems.value.length,
 );
 
 const orderedItems = computed(() => [
   ...appItems.value,
+  ...pluginItems.value,
   ...fileItems.value,
   ...otherItems.value,
 ]);
@@ -113,8 +140,8 @@ const statusSummary = computed(() => {
   if (isIdle.value && (displayScope.value === "all" || displayScope.value === "apps")) {
     return `常用 ${appItems.value.length} 项 · 共 ${appCount.value} 应用`;
   }
-  if (appItems.value.length > 0 && fileItems.value.length + otherItems.value.length > 0) {
-    return `${appItems.value.length} 应用 · ${fileItems.value.length + otherItems.value.length} 条目`;
+  if (appItems.value.length > 0 && lowerItemCount.value > 0) {
+    return `${appItems.value.length} 应用 · ${lowerItemCount.value} 条目`;
   }
   return `${orderedItems.value.length} 项 · 共 ${appCount.value} 应用`;
 });
@@ -140,16 +167,24 @@ watch(orderedItems, (list) => {
   void nextTick(syncPanelHeight);
 });
 
-watch([pluginView, errorMessage, loading], () => {
+watch([pluginView, storeView, errorMessage, loading], () => {
   void nextTick(syncPanelHeight);
 });
 
 function syncPanelHeight() {
-  let target = PLUGIN_PANEL_HEIGHT;
-  if (!pluginView.value) {
+  let target: number;
+  if (pluginView.value) {
+    target = pluginView.value.requestedHeight ?? PLUGIN_PANEL_HEIGHT;
+  } else if (storeView.value) {
+    target = STORE_PANEL_HEIGHT;
+  } else {
     const headerH = headerEl.value?.offsetHeight ?? 60;
     const errorH = errorEl.value?.offsetHeight ?? 0;
-    const bodyH = Math.min(resultsEl.value?.scrollHeight ?? 180, MAX_BODY_HEIGHT);
+    const contentH =
+      resultsContentEl.value?.offsetHeight ??
+      resultsEl.value?.scrollHeight ??
+      180;
+    const bodyH = Math.min(contentH, MAX_BODY_HEIGHT);
     const footerH = footerEl.value?.offsetHeight ?? 36;
     target = Math.ceil(headerH + errorH + bodyH + footerH);
   }
@@ -289,9 +324,43 @@ function clearQuery() {
 
 async function openPlugin(pluginId: string) {
   const sequence = ++pluginSequence;
-  const source = await fetchPluginSource(pluginId);
+  const initial = stripCommandPrefix(query.value).trim();
+  const session = await openPluginSession(pluginId);
   if (sequence !== pluginSequence) return;
-  pluginView.value = source;
+  storeView.value = false;
+  pluginInitialQuery.value = initial;
+  lastPanelHeight = session.requestedHeight;
+  pluginView.value = session;
+}
+
+function openStore() {
+  teardownPlugin();
+  errorMessage.value = "";
+  storeView.value = true;
+}
+
+function closeStore() {
+  storeView.value = false;
+  nextTick(() => {
+    void runSearch();
+    focusInput();
+  });
+}
+
+async function openPluginFromStore(pluginId: string) {
+  try {
+    await openPlugin(pluginId);
+  } catch (error) {
+    storeView.value = false;
+    errorMessage.value = String(error);
+  }
+}
+
+function onPluginResize(height: number) {
+  if (pluginView.value) {
+    pluginView.value.requestedHeight = height;
+  }
+  lastPanelHeight = height;
 }
 
 function teardownPlugin() {
@@ -318,6 +387,11 @@ async function activateSelected(index = selected.value) {
   activating = true;
 
   try {
+    if (item.id === "cmd:plugin-store") {
+      openStore();
+      return;
+    }
+
     if (item.kind === "plugin") {
       const pluginId = item.id.startsWith("plugin:")
         ? item.id.slice("plugin:".length)
@@ -336,7 +410,7 @@ async function activateSelected(index = selected.value) {
 
     await executeItem(item.id);
 
-    if (item.id === "cmd:reindex") {
+    if (item.id === "cmd:reindex" || item.id === "cmd:reload-plugins") {
       await runSearch();
       await loadBootstrap();
       return;
@@ -352,7 +426,7 @@ async function activateSelected(index = selected.value) {
 
 function handleNavigationKey(event: KeyboardEvent): boolean {
   const appsLen = appItems.value.length;
-  const rowsLen = fileItems.value.length + otherItems.value.length;
+  const rowsLen = lowerItemCount.value;
   const totalLen = appsLen + rowsLen;
   if (totalLen === 0) return false;
 
@@ -407,7 +481,9 @@ function handleNavigationKey(event: KeyboardEvent): boolean {
       } else if (rowsLen > 0) {
         selectIndex(totalLen - 1);
       } else if (appsLen > GRID_COLS) {
-        selectIndex(Math.min(idx + GRID_COLS, appsLen - 1));
+        const lastRowStart =
+          Math.floor((appsLen - 1) / GRID_COLS) * GRID_COLS;
+        selectIndex(Math.min(lastRowStart + (idx % GRID_COLS), appsLen - 1));
       }
       return true;
     }
@@ -447,6 +523,10 @@ function handleNavigationKey(event: KeyboardEvent): boolean {
 
 async function onKeydown(event: KeyboardEvent) {
   if (event.isComposing || composing.value) return;
+
+  if (storeView.value) {
+    return;
+  }
 
   if (pluginView.value) {
     if (event.key === "Escape") {
@@ -517,6 +597,7 @@ onMounted(() => {
     if (pluginView.value) {
       teardownPlugin();
     }
+    storeView.value = false;
     if (event.payload === "clipboard") {
       scope.value = "clipboard";
       query.value = "";
@@ -524,11 +605,24 @@ onMounted(() => {
     nextTick(focusInput);
   });
 
-  events.on("panel:hidden", teardownPlugin);
+  events.on("panel:store", () => {
+    openStore();
+  });
+
+  events.on("panel:hidden", () => {
+    teardownPlugin();
+    storeView.value = false;
+  });
+
+  events.on("plugins:updated", () => {
+    if (!pluginView.value && !storeView.value) {
+      void runSearch();
+    }
+  });
 
   events.on<number>("app-index:updated", (event) => {
     appCount.value = event.payload;
-    if (!pluginView.value) {
+    if (!pluginView.value && !storeView.value) {
       void runSearch();
     }
   });
@@ -549,7 +643,7 @@ onUnmounted(() => {
   <div class="panel" :class="{ 'is-entering': entering }">
     <IconSprite />
 
-    <template v-if="!pluginView">
+    <template v-if="!pluginView && !storeView">
       <header ref="headerEl" class="search-row" data-tauri-drag-region="deep">
         <svg class="search-icon stroke-icon" aria-hidden="true">
           <use href="#i-search" />
@@ -607,7 +701,8 @@ onUnmounted(() => {
         aria-label="搜索结果"
         :aria-busy="loading"
       >
-        <!-- Top Level: 8×2 App Icon Grid -->
+        <div ref="resultsContentEl" class="panel-body-inner">
+        <!-- Top Level: App Icon Grid (8×4 idle / 8×2 search) -->
         <section
           v-if="appItems.length > 0"
           class="section-block"
@@ -624,6 +719,40 @@ onUnmounted(() => {
               :item="item"
               :index="idx"
               :selected="idx === selected"
+              :query="query"
+              @hover="onItemHover"
+              @leave="clearItemHover"
+              @activate="activateSelected"
+            />
+          </div>
+        </section>
+
+        <!-- Lower Level: Native Plugins (Dedicated Section) -->
+        <section
+          v-if="pluginItems.length > 0"
+          class="section-block"
+          aria-label="插件"
+        >
+          <div class="section-header">
+            <span class="section-title">插件</span>
+            <span class="section-header-right">
+              <button
+                class="section-action"
+                type="button"
+                @click="openStore"
+              >
+                插件商店 →
+              </button>
+              <span class="section-count">{{ pluginItems.length }} 项</span>
+            </span>
+          </div>
+          <div class="row-list">
+            <ResultRow
+              v-for="(item, idx) in pluginItems"
+              :key="item.id"
+              :item="item"
+              :index="pluginOffset + idx"
+              :selected="pluginOffset + idx === selected"
               :query="query"
               @hover="onItemHover"
               @leave="clearItemHover"
@@ -690,12 +819,23 @@ onUnmounted(() => {
           <template v-else-if="!errorMessage && isIdle && displayScope === 'clipboard'">
             暂无剪贴板记录
           </template>
+          <template v-else-if="!errorMessage && isIdle && displayScope === 'plugins'">
+            <span>暂无已安装插件</span>
+            <button
+              class="inline-action-btn"
+              type="button"
+              @click="openStore"
+            >
+              前往插件商店
+            </button>
+          </template>
           <template v-else-if="!errorMessage && query">
             没有找到匹配项 · 试试应用名、拼音首字母或输入 <kbd>&gt;</kbd> 运行命令
           </template>
           <template v-else-if="!errorMessage">
             应用索引为空 · 试试「重新索引应用」
           </template>
+        </div>
         </div>
       </div>
 
@@ -713,11 +853,19 @@ onUnmounted(() => {
       </footer>
     </template>
 
+    <PluginStore
+      v-else-if="storeView"
+      @close="closeStore"
+      @open-plugin="openPluginFromStore"
+    />
+
     <PluginHost
-      v-else
+      v-else-if="pluginView"
       :key="pluginView.id"
       :plugin="pluginView"
+      :initial-query="pluginInitialQuery"
       @close="closePlugin"
+      @resize="onPluginResize"
     />
   </div>
 </template>

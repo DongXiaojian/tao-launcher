@@ -30,4 +30,5 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - run: pnpm --filter @tao/plugin-sdk build
       - run: pnpm --filter @tao/desktop build

@@ -6,6 +6,7 @@ use rusqlite::{Connection, params};
 use tao_core::now_secs;
 
 pub const MAX_CLIPBOARD_ITEMS: usize = 500;
+pub const MAX_PLUGIN_STORAGE_QUOTA_BYTES: usize = 5 * 1024 * 1024;
 const CLIPBOARD_RETENTION_SECS: i64 = 30 * 24 * 60 * 60;
 
 #[derive(Debug, Clone)]
@@ -49,6 +50,10 @@ impl StorageDb {
                key TEXT NOT NULL,
                value TEXT NOT NULL,
                PRIMARY KEY (plugin_id, key)
+             );
+             CREATE TABLE IF NOT EXISTS app_settings (
+               key TEXT PRIMARY KEY,
+               value TEXT NOT NULL
              );",
         )?;
 
@@ -171,10 +176,27 @@ impl StorageDb {
             .ok()
     }
 
-    pub fn plugin_set(&self, plugin_id: &str, key: &str, value: &str) -> bool {
+    pub fn plugin_set(&self, plugin_id: &str, key: &str, value: &str) -> Result<(), &'static str> {
         let Ok(connection) = self.connection.lock() else {
-            return false;
+            return Err("数据库不可用");
         };
+
+        let other_bytes: i64 = connection
+            .query_row(
+                "SELECT COALESCE(SUM(LENGTH(CAST(key AS BLOB)) + LENGTH(CAST(value AS BLOB))), 0)
+                 FROM plugin_storage
+                 WHERE plugin_id = ?1 AND key != ?2",
+                params![plugin_id, key],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
+
+        let next_total =
+            (other_bytes.max(0) as usize).saturating_add(key.len().saturating_add(value.len()));
+        if next_total > MAX_PLUGIN_STORAGE_QUOTA_BYTES {
+            return Err("插件 storage 总配额超过 5MB");
+        }
+
         connection
             .execute(
                 "INSERT INTO plugin_storage(plugin_id, key, value)
@@ -182,7 +204,88 @@ impl StorageDb {
                  ON CONFLICT(plugin_id, key) DO UPDATE SET value = excluded.value",
                 params![plugin_id, key, value],
             )
-            .is_ok()
+            .map(|_| ())
+            .map_err(|_| "storage 写入失败")
+    }
+
+    pub fn plugin_remove(&self, plugin_id: &str, key: &str) -> Result<(), &'static str> {
+        let Ok(connection) = self.connection.lock() else {
+            return Err("数据库不可用");
+        };
+        connection
+            .execute(
+                "DELETE FROM plugin_storage WHERE plugin_id = ?1 AND key = ?2",
+                params![plugin_id, key],
+            )
+            .map(|_| ())
+            .map_err(|_| "storage 删除失败")
+    }
+
+    pub fn plugin_keys(&self, plugin_id: &str) -> Vec<String> {
+        let Ok(connection) = self.connection.lock() else {
+            return Vec::new();
+        };
+        let Ok(mut statement) = connection
+            .prepare("SELECT key FROM plugin_storage WHERE plugin_id = ?1 ORDER BY key ASC")
+        else {
+            return Vec::new();
+        };
+        let Ok(rows) = statement.query_map(params![plugin_id], |row| row.get::<_, String>(0))
+        else {
+            return Vec::new();
+        };
+        rows.flatten().collect()
+    }
+
+    pub fn plugin_clear_storage(&self, plugin_id: &str) -> Result<(), &'static str> {
+        let Ok(connection) = self.connection.lock() else {
+            return Err("数据库不可用");
+        };
+        connection
+            .execute(
+                "DELETE FROM plugin_storage WHERE plugin_id = ?1",
+                params![plugin_id],
+            )
+            .map(|_| ())
+            .map_err(|_| "清理插件 storage 失败")
+    }
+
+    pub fn setting_get(&self, key: &str) -> Option<String> {
+        let Ok(connection) = self.connection.lock() else {
+            return None;
+        };
+        connection
+            .query_row(
+                "SELECT value FROM app_settings WHERE key = ?1",
+                params![key],
+                |row| row.get(0),
+            )
+            .ok()
+    }
+
+    pub fn setting_set(&self, key: &str, value: &str) -> Result<(), &'static str> {
+        let Ok(connection) = self.connection.lock() else {
+            return Err("数据库不可用");
+        };
+        connection
+            .execute(
+                "INSERT INTO app_settings(key, value)
+                 VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![key, value],
+            )
+            .map(|_| ())
+            .map_err(|_| "配置写入失败")
+    }
+
+    pub fn setting_remove(&self, key: &str) -> Result<(), &'static str> {
+        let Ok(connection) = self.connection.lock() else {
+            return Err("数据库不可用");
+        };
+        connection
+            .execute("DELETE FROM app_settings WHERE key = ?1", params![key])
+            .map(|_| ())
+            .map_err(|_| "配置删除失败")
     }
 }
 
@@ -212,11 +315,28 @@ mod tests {
         assert_eq!(clips.len(), 2);
         assert_eq!(clips[0].text, "world");
 
-        assert!(db.plugin_set("com.tao.json", "draft", "{}"));
+        assert!(db.plugin_set("com.tao.json", "draft", "{}").is_ok());
+        assert!(db.plugin_set("com.tao.json", "indent", "2").is_ok());
         assert_eq!(
             db.plugin_get("com.tao.json", "draft").as_deref(),
             Some("{}")
         );
+        assert_eq!(db.plugin_keys("com.tao.json"), vec!["draft", "indent"]);
+        assert!(db.plugin_remove("com.tao.json", "indent").is_ok());
+        assert_eq!(db.plugin_keys("com.tao.json"), vec!["draft"]);
+        assert!(db.plugin_clear_storage("com.tao.json").is_ok());
+        assert!(db.plugin_keys("com.tao.json").is_empty());
+
+        assert!(
+            db.setting_set("plugin_registry_url", "https://example.com/registry.json")
+                .is_ok()
+        );
+        assert_eq!(
+            db.setting_get("plugin_registry_url").as_deref(),
+            Some("https://example.com/registry.json")
+        );
+        assert!(db.setting_remove("plugin_registry_url").is_ok());
+        assert!(db.setting_get("plugin_registry_url").is_none());
 
         drop(db);
         let _ = std::fs::remove_file(db_path);

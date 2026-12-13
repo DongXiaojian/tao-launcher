@@ -7,9 +7,12 @@ import {
 import type {
   BootstrapInfo,
   PasteOutcome,
-  PluginSource,
+  PluginSessionInfo,
   Scope,
   SearchResult,
+  StoreCatalogResponse,
+  StoreConfig,
+  StorePluginItem,
 } from "../types";
 
 export function fetchBootstrap(): Promise<BootstrapInfo> {
@@ -39,23 +42,45 @@ export function setPanelHeight(height: number): Promise<void> {
   return invoke("set_panel_height", { height });
 }
 
-export function fetchPluginSource(id: string): Promise<PluginSource> {
-  return invoke<PluginSource>("plugin_source", { id });
+export function openPluginSession(id: string): Promise<PluginSessionInfo> {
+  return invoke<PluginSessionInfo>("plugin_open", { id });
 }
 
-export function getPluginStorage(
-  pluginId: string,
-  key: string,
-): Promise<string | null> {
-  return invoke<string | null>("plugin_storage_get", { pluginId, key });
+export function closePluginSession(pluginId?: string): Promise<void> {
+  return invoke("plugin_close", { pluginId: pluginId ?? null });
 }
 
-export function setPluginStorage(
+export function callPluginBridge(
   pluginId: string,
-  key: string,
-  value: string,
+  method: string,
+  params: Record<string, unknown> = {},
+): Promise<unknown> {
+  return invoke("plugin_bridge", { pluginId, method, params });
+}
+
+export function fetchPluginStoreConfig(): Promise<StoreConfig> {
+  return invoke<StoreConfig>("plugin_store_config");
+}
+
+export function fetchPluginStore(
+  forceRefresh = false,
+): Promise<StoreCatalogResponse> {
+  return invoke<StoreCatalogResponse>("plugin_store_list", { forceRefresh });
+}
+
+export function setPluginRegistryUrl(url: string | null): Promise<string> {
+  return invoke<string>("plugin_store_set_registry_url", { url });
+}
+
+export function installStorePlugin(pluginId: string): Promise<StorePluginItem> {
+  return invoke<StorePluginItem>("plugin_store_install", { pluginId });
+}
+
+export function uninstallStorePlugin(
+  pluginId: string,
+  clearData = false,
 ): Promise<void> {
-  return invoke("plugin_storage_set", { pluginId, key, value });
+  return invoke("plugin_store_uninstall", { pluginId, clearData });
 }
 
 export function createEventRegistry() {

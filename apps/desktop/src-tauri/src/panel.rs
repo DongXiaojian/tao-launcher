@@ -8,12 +8,12 @@ use tauri_nspanel::{
     tauri_panel,
 };
 
-use crate::state::{FocusState, PanelState};
+use crate::state::{AppState, FocusState, PanelState};
 
 const PANEL_WIDTH: f64 = 760.0;
 const MIN_PANEL_HEIGHT: f64 = 156.0;
-const MAX_PANEL_HEIGHT: f64 = 520.0;
-const DEFAULT_PANEL_SIZE: PhysicalSize<u32> = PhysicalSize::new(760, 324);
+const MAX_PANEL_HEIGHT: f64 = 640.0;
+const DEFAULT_PANEL_SIZE: PhysicalSize<u32> = PhysicalSize::new(760, 520);
 const PANEL_CORNER_RADIUS: f64 = 16.0;
 
 tauri_panel! {
@@ -100,6 +100,12 @@ pub fn show_panel(app: &AppHandle) {
 }
 
 pub fn hide_panel_with_focus_policy(app: &AppHandle, restore_focus: bool) {
+    if let Some(state) = app.try_state::<AppState>()
+        && let Ok(mut active) = state.active_plugin.lock()
+    {
+        *active = None;
+    }
+
     match app.get_webview_panel("main") {
         Ok(panel) => panel.hide(),
         Err(_) => {

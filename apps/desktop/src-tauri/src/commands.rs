@@ -6,13 +6,15 @@ use serde::Serialize;
 use tao_core::{ResultItem, ResultKind, Scope, now_secs, relative_time_zh};
 use tao_platform::{can_simulate_paste, launch_app, open_path, paste_into_pid, write_clipboard};
 use tao_search::{fuzzy_text_score, search_files};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::panel::{hide_panel_with_focus_policy, resize_panel_height};
-use crate::state::{AppState, FocusState, refresh_app_index};
+use crate::state::{AppState, FocusState, refresh_app_index, reload_plugins};
 
-/// Maximum apps shown in the 8×2 top icon grid.
-const MAX_APP_GRID_ITEMS: usize = 16;
+/// Maximum apps shown in the 8×4 idle (or Apps-scope) icon grid.
+const MAX_IDLE_APP_GRID_ITEMS: usize = 32;
+/// Maximum apps shown in the 8×2 top icon grid during mixed search.
+const MAX_SEARCH_APP_GRID_ITEMS: usize = 16;
 /// Maximum lower-section row items (files, plugins, commands, clipboard).
 const MAX_ROW_ITEMS: usize = 30;
 
@@ -27,14 +29,6 @@ pub struct Bootstrap {
 #[serde(rename_all = "camelCase")]
 pub struct PasteOutcome {
     pub pasted: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PluginSource {
-    pub id: String,
-    pub name: String,
-    pub html: String,
 }
 
 #[tauri::command]
@@ -71,12 +65,12 @@ pub async fn search(
 
     let is_empty_query = query.trim().is_empty();
 
-    // Non-search default view ("All" or "Apps"): strictly show up to 2 rows (16)
-    // of most recently/frequently used applications and nothing below.
+    // Non-search default view ("All" or "Apps"): show up to 4 rows (32) of
+    // most recently/frequently used applications to fill the idle panel.
     if is_empty_query && matches!(scope, Scope::All | Scope::Apps) {
         let state = app.state::<AppState>();
         let index = state.apps.read().map_err(|_| "索引不可用".to_owned())?;
-        return Ok(index.search("", MAX_APP_GRID_ITEMS));
+        return Ok(index.search("", MAX_IDLE_APP_GRID_ITEMS));
     }
 
     let (app_items, mut row_items, include_files) = {
@@ -84,7 +78,12 @@ pub async fn search(
         let index = state.apps.read().map_err(|_| "索引不可用".to_owned())?;
 
         let app_items = if matches!(scope, Scope::All | Scope::Apps) {
-            index.search(&query, MAX_APP_GRID_ITEMS)
+            let app_limit = if matches!(scope, Scope::Apps) {
+                MAX_IDLE_APP_GRID_ITEMS
+            } else {
+                MAX_SEARCH_APP_GRID_ITEMS
+            };
+            index.search(&query, app_limit)
         } else {
             Vec::new()
         };
@@ -93,9 +92,11 @@ pub async fn search(
         if matches!(scope, Scope::All | Scope::Commands) {
             row_items.extend(command_items(&query));
         }
-        if matches!(scope, Scope::All | Scope::Plugins) {
+        if matches!(scope, Scope::All | Scope::Plugins)
+            && let Ok(plugins) = state.plugins.read()
+        {
             let plugin_scope = matches!(scope, Scope::Plugins);
-            row_items.extend(state.plugins.search(
+            row_items.extend(plugins.search(
                 &query,
                 plugin_scope,
                 if plugin_scope { 20 } else { 6 },
@@ -142,55 +143,6 @@ pub async fn search(
     eprintln!("Tao: search {:?} -> {} items", query, items.len());
 
     Ok(items)
-}
-
-#[tauri::command]
-pub fn plugin_source(
-    id: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<PluginSource, String> {
-    state
-        .plugins
-        .get(&id)
-        .map(|plugin| PluginSource {
-            id: plugin.manifest.id.clone(),
-            name: plugin.manifest.name.clone(),
-            html: plugin.html.clone(),
-        })
-        .ok_or_else(|| "插件不存在".to_owned())
-}
-
-#[tauri::command]
-pub fn plugin_storage_get(
-    plugin_id: String,
-    key: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<Option<String>, String> {
-    state
-        .plugins
-        .validate_storage_key(&plugin_id, &key)
-        .map_err(str::to_owned)?;
-
-    Ok(state.db.plugin_get(&plugin_id, &key))
-}
-
-#[tauri::command]
-pub fn plugin_storage_set(
-    plugin_id: String,
-    key: String,
-    value: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), String> {
-    state
-        .plugins
-        .validate_storage_write(&plugin_id, &key, &value)
-        .map_err(str::to_owned)?;
-
-    if state.db.plugin_set(&plugin_id, &key, &value) {
-        Ok(())
-    } else {
-        Err("storage 写入失败".to_owned())
-    }
 }
 
 #[tauri::command]
@@ -254,6 +206,10 @@ pub async fn execute(item_id: String, app: AppHandle) -> Result<(), String> {
     }
 
     match item_id.as_str() {
+        "cmd:plugin-store" => {
+            let _ = app.emit("panel:store", ());
+            Ok(())
+        }
         "cmd:quit" => {
             app.exit(0);
             Ok(())
@@ -262,6 +218,16 @@ pub async fn execute(item_id: String, app: AppHandle) -> Result<(), String> {
             let handle = app.clone();
             let _ = tauri::async_runtime::spawn_blocking(move || refresh_app_index(&handle)).await;
             Ok(())
+        }
+        "cmd:reload-plugins" => {
+            let state = app.state::<AppState>();
+            let _ = reload_plugins(&state);
+            Ok(())
+        }
+        "cmd:open-plugins-dir" => {
+            let state = app.state::<AppState>();
+            std::fs::create_dir_all(&state.user_plugin_dir).map_err(|error| error.to_string())?;
+            open_path(&state.user_plugin_dir).map_err(|error| error.to_string())
         }
         _ => Err("未知条目".to_owned()),
     }
@@ -295,22 +261,59 @@ fn strip_command_prefix(query: &str) -> Option<&str> {
 }
 
 fn command_items(query: &str) -> Vec<ResultItem> {
-    const COMMANDS: [(&str, &str, &str); 2] = [
-        ("cmd:reindex", "重新索引应用", "命令 · 刷新应用索引"),
-        ("cmd:quit", "退出 Tao", "命令 · 退出应用"),
+    const COMMANDS: [(&str, &str, &str, &[&str]); 5] = [
+        (
+            "cmd:plugin-store",
+            "插件商店",
+            "命令 · 浏览、安装、更新与卸载远端插件",
+            &["store", "market", "plugins", "插件市场", "万物"],
+        ),
+        (
+            "cmd:reindex",
+            "重新索引应用",
+            "命令 · 刷新应用与插件索引",
+            &["reindex", "refresh"],
+        ),
+        (
+            "cmd:reload-plugins",
+            "重载插件",
+            "命令 · 重新扫描内置与用户插件目录",
+            &["reload"],
+        ),
+        (
+            "cmd:open-plugins-dir",
+            "打开插件目录",
+            "命令 · 在访达中打开本地插件文件夹",
+            &["plugins dir", "plugin folder"],
+        ),
+        ("cmd:quit", "退出 Tao", "命令 · 退出应用", &["quit", "exit"]),
     ];
 
+    let trimmed = query.trim();
     COMMANDS
         .iter()
-        .filter_map(|(id, title, subtitle)| {
-            let score = fuzzy_text_score(title, query, Some(90.0))?;
+        .filter_map(|(id, title, subtitle, aliases)| {
+            let mut best = fuzzy_text_score(title, trimmed, Some(90.0));
+            if !trimmed.is_empty() {
+                for alias in *aliases {
+                    if let Some(alias_score) = fuzzy_text_score(alias, trimmed, None) {
+                        let adjusted = (alias_score - 30.0).max(200.0);
+                        best = Some(best.map_or(adjusted, |prev| prev.max(adjusted)));
+                    }
+                }
+            }
+            let score = best?;
 
             Some(ResultItem {
                 id: (*id).to_owned(),
                 kind: ResultKind::Command,
                 title: (*title).to_owned(),
                 subtitle: (*subtitle).to_owned(),
-                hint: "执行 ↩".to_owned(),
+                hint: if *id == "cmd:plugin-store" {
+                    "进入 ↩".to_owned()
+                } else {
+                    "执行 ↩".to_owned()
+                },
                 icon: None,
                 score,
             })

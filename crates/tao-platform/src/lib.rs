@@ -6,7 +6,7 @@ mod focus;
 mod input;
 mod open;
 
-pub use clipboard::{ClipboardReader, write_clipboard};
+pub use clipboard::{ClipboardReader, read_public_clipboard_text, write_clipboard};
 pub use focus::{activate_pid, frontmost_pid};
 pub use input::{can_simulate_paste, paste_into_pid};
-pub use open::{app_icon_data_url, launch_app, open_path};
+pub use open::{app_icon_data_url, launch_app, open_external_url, open_path};

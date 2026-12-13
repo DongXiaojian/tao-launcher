@@ -9,3 +9,5 @@ publish = false
 serde.workspace = true
 serde_json.workspace = true
 tao-core.workspace = true
+tao-search.workspace = true
+url.workspace = true

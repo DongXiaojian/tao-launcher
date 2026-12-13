@@ -1,13 +1,18 @@
 mod commands;
 mod db;
 mod panel;
+mod plugin_archive;
+mod plugin_broker;
+mod plugin_protocol;
+mod plugin_store;
 mod state;
 mod tray;
 
+use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::RwLock;
+use std::sync::{Mutex, RwLock};
 
-use tao_plugin_host::PluginRegistry;
+use tao_plugin_host::{PLUGIN_PROTOCOL_SCHEME, PluginRegistry};
 use tao_search::AppIndex;
 use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -46,6 +51,7 @@ pub fn run() {
                 })
                 .build(),
         )
+        .register_uri_scheme_protocol(PLUGIN_PROTOCOL_SCHEME, plugin_protocol::handle_request)
         .invoke_handler(tauri::generate_handler![
             commands::hide_panel,
             commands::set_panel_height,
@@ -53,9 +59,14 @@ pub fn run() {
             commands::search,
             commands::execute,
             commands::clipboard_paste,
-            commands::plugin_source,
-            commands::plugin_storage_get,
-            commands::plugin_storage_set,
+            plugin_broker::plugin_open,
+            plugin_broker::plugin_close,
+            plugin_broker::plugin_bridge,
+            plugin_store::plugin_store_config,
+            plugin_store::plugin_store_list,
+            plugin_store::plugin_store_set_registry_url,
+            plugin_store::plugin_store_install,
+            plugin_store::plugin_store_uninstall,
         ])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
@@ -72,12 +83,28 @@ pub fn run() {
             app_index.apply_usage(&db.load_app_usage());
             let clipboard = db.load_clipboard();
 
-            let plugin_root = std::env::var_os("TAO_PLUGIN_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../plugins/examples")
-                });
-            let plugins = PluginRegistry::load(&plugin_root);
+            let user_plugin_dir = data_dir.join("plugins");
+            std::fs::create_dir_all(&user_plugin_dir)?;
+
+            let mut plugin_roots = Vec::new();
+            if let Some(custom_dir) = std::env::var_os("TAO_PLUGIN_DIR") {
+                plugin_roots.push(PathBuf::from(custom_dir));
+            } else {
+                if let Ok(resource_dir) = app.path().resource_dir() {
+                    let bundled_plugins = resource_dir.join("plugins");
+                    if bundled_plugins.exists() {
+                        plugin_roots.push(bundled_plugins);
+                    }
+                }
+                let workspace_examples =
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../plugins/examples");
+                if workspace_examples.exists() {
+                    plugin_roots.push(workspace_examples);
+                }
+            }
+            plugin_roots.push(user_plugin_dir.clone());
+
+            let plugins = PluginRegistry::load_from_roots(&plugin_roots);
 
             eprintln!(
                 "Tao: indexed {} applications ({} icons), {} clipboard items, {} plugins",
@@ -91,7 +118,12 @@ pub fn run() {
                 apps: RwLock::new(app_index),
                 db,
                 clipboard: RwLock::new(clipboard),
-                plugins,
+                plugins: RwLock::new(plugins),
+                plugin_roots,
+                user_plugin_dir,
+                active_plugin: Mutex::new(None),
+                store_cache: Mutex::new(None),
+                store_inflight: Mutex::new(HashSet::new()),
             });
 
             start_background_workers(app.handle());
