@@ -5,6 +5,7 @@ import IconSprite from "./components/IconSprite.vue";
 import PluginHost from "./components/PluginHost.vue";
 import PluginStore from "./components/PluginStore.vue";
 import ResultRow from "./components/ResultRow.vue";
+import SettingsView from "./components/SettingsView.vue";
 import {
   createEventRegistry,
   executeItem,
@@ -18,20 +19,22 @@ import {
 import {
   GRID_COLS,
   KIND_LABELS,
-  MAX_IDLE_APP_GRID_ITEMS,
   MAX_SEARCH_APP_GRID_ITEMS,
   SCOPE_LABELS,
   SCOPE_ORDER,
   hasCommandPrefix,
   stripCommandPrefix,
+  type AppSettings,
   type PluginSessionInfo,
   type Scope,
   type SearchResult,
+  type ThemeMode,
 } from "./types";
 
 const MAX_BODY_HEIGHT = 464;
 const PLUGIN_PANEL_HEIGHT = 500;
 const STORE_PANEL_HEIGHT = 560;
+const SETTINGS_PANEL_HEIGHT = 560;
 
 const query = ref("");
 const scope = ref<Scope>("all");
@@ -52,6 +55,15 @@ const footerEl = ref<HTMLElement | null>(null);
 const pluginView = ref<PluginSessionInfo | null>(null);
 const pluginInitialQuery = ref("");
 const storeView = ref(false);
+const settingsView = ref(false);
+const themePreference = ref<ThemeMode>("system");
+const idleAppRows = ref(4);
+const systemPrefersLight = ref(
+  typeof window !== "undefined" &&
+    window.matchMedia("(prefers-color-scheme: light)").matches,
+);
+
+let themeMediaQuery: MediaQueryList | undefined;
 
 let pluginSequence = 0;
 let enterTimer: ReturnType<typeof setTimeout> | undefined;
@@ -78,9 +90,16 @@ const displayScope = computed<Scope>(() =>
 
 // Zone 1 (Top): Applications rendered as an 8-column icon grid
 // (up to 4 rows / 32 apps when idle or in Apps scope; up to 2 rows / 16 apps during mixed search).
+const resolvedTheme = computed<"light" | "dark">(() => {
+  if (themePreference.value === "light" || themePreference.value === "dark") {
+    return themePreference.value;
+  }
+  return systemPrefersLight.value ? "light" : "dark";
+});
+
 const maxAppGridItems = computed(() =>
   isIdle.value || displayScope.value === "apps"
-    ? MAX_IDLE_APP_GRID_ITEMS
+    ? Math.min(Math.max(idleAppRows.value, 2), 4) * GRID_COLS
     : MAX_SEARCH_APP_GRID_ITEMS,
 );
 
@@ -167,9 +186,23 @@ watch(orderedItems, (list) => {
   void nextTick(syncPanelHeight);
 });
 
-watch([pluginView, storeView, errorMessage, loading], () => {
+watch(themePreference, applyThemePreference, { immediate: true });
+
+watch([pluginView, storeView, settingsView, errorMessage, loading], () => {
   void nextTick(syncPanelHeight);
 });
+
+function applyThemePreference(mode: ThemeMode) {
+  if (mode === "light" || mode === "dark") {
+    document.documentElement.dataset.theme = mode;
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+}
+
+function onSystemThemeChange(event: MediaQueryListEvent) {
+  systemPrefersLight.value = event.matches;
+}
 
 function syncPanelHeight() {
   let target: number;
@@ -177,6 +210,8 @@ function syncPanelHeight() {
     target = pluginView.value.requestedHeight ?? PLUGIN_PANEL_HEIGHT;
   } else if (storeView.value) {
     target = STORE_PANEL_HEIGHT;
+  } else if (settingsView.value) {
+    target = SETTINGS_PANEL_HEIGHT;
   } else {
     const headerH = headerEl.value?.offsetHeight ?? 60;
     const errorH = errorEl.value?.offsetHeight ?? 0;
@@ -254,6 +289,8 @@ async function loadBootstrap() {
   try {
     const info = await fetchBootstrap();
     appCount.value = info.appCount;
+    themePreference.value = info.theme;
+    idleAppRows.value = info.idleAppRows;
   } catch {
     // Diagnostics failure must not break the launcher panel.
   }
@@ -328,6 +365,7 @@ async function openPlugin(pluginId: string) {
   const session = await openPluginSession(pluginId);
   if (sequence !== pluginSequence) return;
   storeView.value = false;
+  settingsView.value = false;
   pluginInitialQuery.value = initial;
   lastPanelHeight = session.requestedHeight;
   pluginView.value = session;
@@ -335,6 +373,7 @@ async function openPlugin(pluginId: string) {
 
 function openStore() {
   teardownPlugin();
+  settingsView.value = false;
   errorMessage.value = "";
   storeView.value = true;
 }
@@ -343,6 +382,22 @@ function closeStore() {
   storeView.value = false;
   nextTick(() => {
     void runSearch();
+    focusInput();
+  });
+}
+
+function openSettings() {
+  teardownPlugin();
+  storeView.value = false;
+  errorMessage.value = "";
+  settingsView.value = true;
+}
+
+function closeSettings() {
+  settingsView.value = false;
+  nextTick(() => {
+    void runSearch();
+    void loadBootstrap();
     focusInput();
   });
 }
@@ -387,6 +442,11 @@ async function activateSelected(index = selected.value) {
   activating = true;
 
   try {
+    if (item.id === "cmd:settings") {
+      openSettings();
+      return;
+    }
+
     if (item.id === "cmd:plugin-store") {
       openStore();
       return;
@@ -524,7 +584,7 @@ function handleNavigationKey(event: KeyboardEvent): boolean {
 async function onKeydown(event: KeyboardEvent) {
   if (event.isComposing || composing.value) return;
 
-  if (storeView.value) {
+  if (storeView.value || settingsView.value) {
     return;
   }
 
@@ -542,6 +602,12 @@ async function onKeydown(event: KeyboardEvent) {
     target.closest("button") &&
     (event.key === "Enter" || event.key === " ")
   ) {
+    return;
+  }
+
+  if (event.metaKey && event.key === ",") {
+    event.preventDefault();
+    openSettings();
     return;
   }
 
@@ -576,6 +642,8 @@ async function onKeydown(event: KeyboardEvent) {
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
   window.addEventListener("focus", focusInput);
+  themeMediaQuery = window.matchMedia("(prefers-color-scheme: light)");
+  themeMediaQuery.addEventListener("change", onSystemThemeChange);
   nextTick(() => {
     focusInput();
     syncPanelHeight();
@@ -598,6 +666,7 @@ onMounted(() => {
       teardownPlugin();
     }
     storeView.value = false;
+    settingsView.value = false;
     if (event.payload === "clipboard") {
       scope.value = "clipboard";
       query.value = "";
@@ -609,20 +678,33 @@ onMounted(() => {
     openStore();
   });
 
+  events.on("panel:settings", () => {
+    openSettings();
+  });
+
+  events.on<AppSettings>("settings:updated", (event) => {
+    themePreference.value = event.payload.theme;
+    idleAppRows.value = event.payload.idleAppRows;
+    if (!pluginView.value && !storeView.value && !settingsView.value) {
+      void runSearch();
+    }
+  });
+
   events.on("panel:hidden", () => {
     teardownPlugin();
     storeView.value = false;
+    settingsView.value = false;
   });
 
   events.on("plugins:updated", () => {
-    if (!pluginView.value && !storeView.value) {
+    if (!pluginView.value && !storeView.value && !settingsView.value) {
       void runSearch();
     }
   });
 
   events.on<number>("app-index:updated", (event) => {
     appCount.value = event.payload;
-    if (!pluginView.value && !storeView.value) {
+    if (!pluginView.value && !storeView.value && !settingsView.value) {
       void runSearch();
     }
   });
@@ -631,6 +713,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener("keydown", onKeydown);
   window.removeEventListener("focus", focusInput);
+  themeMediaQuery?.removeEventListener("change", onSystemThemeChange);
   window.clearTimeout(enterTimer);
   window.clearTimeout(hoverTimer);
   window.clearTimeout(searchTimer);
@@ -643,7 +726,7 @@ onUnmounted(() => {
   <div class="panel" :class="{ 'is-entering': entering }">
     <IconSprite />
 
-    <template v-if="!pluginView && !storeView">
+    <template v-if="!pluginView && !storeView && !settingsView">
       <header ref="headerEl" class="search-row" data-tauri-drag-region="deep">
         <svg class="search-icon stroke-icon" aria-hidden="true">
           <use href="#i-search" />
@@ -847,11 +930,18 @@ onUnmounted(() => {
           <span v-else><kbd>↑</kbd><kbd>↓</kbd>选择</span>
           <span><kbd>↩</kbd>打开</span>
           <span><kbd>⌘/</kbd>范围</span>
+          <span><kbd>⌘,</kbd>设置</span>
           <span><kbd>⎋</kbd>{{ query ? "清空" : "关闭" }}</span>
         </div>
         <span class="count">{{ statusSummary }}</span>
       </footer>
     </template>
+
+    <SettingsView
+      v-else-if="settingsView"
+      @close="closeSettings"
+      @open-store="openStore"
+    />
 
     <PluginStore
       v-else-if="storeView"
@@ -864,6 +954,7 @@ onUnmounted(() => {
       :key="pluginView.id"
       :plugin="pluginView"
       :initial-query="pluginInitialQuery"
+      :theme="resolvedTheme"
       @close="closePlugin"
       @resize="onPluginResize"
     />

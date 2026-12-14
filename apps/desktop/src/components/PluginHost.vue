@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import { callPluginBridge, closePluginSession } from "../lib/ipc";
 import type { PluginSessionInfo } from "../types";
 
@@ -15,6 +15,7 @@ const HANDSHAKE_TIMEOUT_MS = 5_000;
 const props = defineProps<{
   plugin: PluginSessionInfo;
   initialQuery: string;
+  theme: "light" | "dark";
 }>();
 
 const emit = defineEmits<{
@@ -34,13 +35,18 @@ let initialized = false;
 let unmounted = false;
 let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-let mediaQuery: MediaQueryList | undefined;
 
-function currentTheme(): "light" | "dark" {
-  return window.matchMedia("(prefers-color-scheme: light)").matches
-    ? "light"
-    : "dark";
-}
+watch(
+  () => props.theme,
+  (nextTheme) => {
+    if (!port || unmounted) return;
+    port.postMessage({
+      jsonrpc: "2.0",
+      method: "host.themeChanged",
+      params: { theme: nextTheme },
+    });
+  },
+);
 
 function startHandshakeWatchdog() {
   window.clearTimeout(handshakeTimer);
@@ -84,15 +90,6 @@ function reloadPluginFrame() {
   startHandshakeWatchdog();
 }
 
-function onThemeMediaChange() {
-  if (!port || unmounted) return;
-  port.postMessage({
-    jsonrpc: "2.0",
-    method: "host.themeChanged",
-    params: { theme: currentTheme() },
-  });
-}
-
 function onFrameLoad() {
   const targetWindow = frameEl.value?.contentWindow;
   if (!targetWindow || initialized) return;
@@ -111,7 +108,7 @@ function onFrameLoad() {
       type: "tao:init",
       pluginId: props.plugin.id,
       apiVersion: 1,
-      theme: currentTheme(),
+      theme: props.theme,
       initialQuery: props.initialQuery,
     },
     "*",
@@ -183,15 +180,12 @@ async function handleMessage(raw: unknown, activePort: MessagePort) {
 
 onMounted(() => {
   startHandshakeWatchdog();
-  mediaQuery = window.matchMedia("(prefers-color-scheme: light)");
-  mediaQuery.addEventListener("change", onThemeMediaChange);
 });
 
 onUnmounted(() => {
   unmounted = true;
   window.clearTimeout(handshakeTimer);
   window.clearTimeout(toastTimer);
-  mediaQuery?.removeEventListener("change", onThemeMediaChange);
   port?.close();
   port = undefined;
   void closePluginSession(props.plugin.id).catch(() => {});

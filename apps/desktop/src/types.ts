@@ -69,8 +69,50 @@ export interface StoreCatalogResponse {
   items: StorePluginItem[];
 }
 
+export type ThemeMode = "system" | "dark" | "light";
+
 export interface BootstrapInfo {
   appCount: number;
+  version: string;
+  theme: ThemeMode;
+  idleAppRows: number;
+}
+
+export interface AppSettings {
+  launcherHotkey: string;
+  clipboardHotkey: string;
+  theme: ThemeMode;
+  idleAppRows: number;
+  hideOnBlur: boolean;
+  clipboardEnabled: boolean;
+  clipboardRetentionDays: number;
+  clipboardMaxItems: number;
+}
+
+export interface SettingsPatch {
+  launcherHotkey?: string;
+  clipboardHotkey?: string;
+  theme?: ThemeMode;
+  idleAppRows?: number;
+  hideOnBlur?: boolean;
+  clipboardEnabled?: boolean;
+  clipboardRetentionDays?: number;
+  clipboardMaxItems?: number;
+  launchAtLogin?: boolean;
+  registryUrl?: string;
+}
+
+export interface SettingsSnapshot {
+  settings: AppSettings;
+  launchAtLogin: boolean;
+  registryUrl: string;
+  defaultRegistryUrl: string;
+  accessibilityGranted: boolean;
+  launcherHotkeyError: string | null;
+  clipboardHotkeyError: string | null;
+  appCount: number;
+  pluginCount: number;
+  clipboardCount: number;
   version: string;
 }
 

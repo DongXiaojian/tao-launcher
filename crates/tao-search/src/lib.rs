@@ -123,6 +123,13 @@ impl AppIndex {
         }
     }
 
+    pub fn reset_usage(&mut self) {
+        for entry in &mut self.entries {
+            entry.uses = 0;
+            entry.last_used_at = 0;
+        }
+    }
+
     pub fn bump_usage(&mut self, entry_id: &str) -> Option<(u32, i64)> {
         let entry = self.entries.iter_mut().find(|entry| entry.id == entry_id)?;
         entry.uses = entry.uses.saturating_add(1);

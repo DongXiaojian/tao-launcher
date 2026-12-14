@@ -52,7 +52,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     /* Light — Apple Neutral Frosted Glass over macOS Popover vibrancy */
     --panel-tint: rgba(248, 248, 250, 0.76);
     --panel-rim:
@@ -95,6 +95,49 @@
     --error-border: rgba(210, 56, 48, 0.20);
     --error-text: #a1271e;
   }
+}
+
+:root[data-theme="light"] {
+  --panel-tint: rgba(248, 248, 250, 0.76);
+  --panel-rim:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.90),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.10);
+  --divider: rgba(0, 0, 0, 0.075);
+  --footer-bg: rgba(0, 0, 0, 0.03);
+
+  --text-primary: rgba(18, 19, 22, 0.92);
+  --text-secondary: rgba(18, 19, 22, 0.65);
+  --text-muted: rgba(18, 19, 22, 0.44);
+  --placeholder: rgba(18, 19, 22, 0.34);
+  --icon-muted: rgba(18, 19, 22, 0.46);
+  --caret: rgba(18, 19, 22, 0.82);
+  --match-text: #000000;
+  --focus-ring: rgba(0, 0, 0, 0.28);
+
+  --pill-bg: rgba(0, 0, 0, 0.045);
+  --pill-hover-bg: rgba(0, 0, 0, 0.08);
+  --pill-border: rgba(0, 0, 0, 0.09);
+
+  --tile-bg: rgba(0, 0, 0, 0.045);
+  --tile-border: rgba(0, 0, 0, 0.09);
+
+  --hover-bg: rgba(0, 0, 0, 0.04);
+  --selected-bg: rgba(0, 0, 0, 0.085);
+  --selected-rim:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.72),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.09);
+
+  --hint-bg: rgba(255, 255, 255, 0.55);
+  --hint-border: rgba(0, 0, 0, 0.10);
+
+  --kbd-bg: rgba(0, 0, 0, 0.05);
+  --kbd-border: rgba(0, 0, 0, 0.10);
+  --kbd-text: rgba(18, 19, 22, 0.66);
+  --scrollbar-thumb: rgba(0, 0, 0, 0.18);
+
+  --error-bg: rgba(210, 56, 48, 0.09);
+  --error-border: rgba(210, 56, 48, 0.20);
+  --error-text: #a1271e;
 }
 
 * {

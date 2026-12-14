@@ -15,9 +15,13 @@ pub fn build_tray(app: &mut tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "打开 Tao", true, None::<&str>)?;
     let clipboard = MenuItem::with_id(app, "clipboard", "剪贴板历史", true, None::<&str>)?;
     let store = MenuItem::with_id(app, "store", "插件商店", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "设置…", true, None::<&str>)?;
     let reindex = MenuItem::with_id(app, "reindex", "重新索引应用", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出 Tao", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &clipboard, &store, &reindex, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[&open, &clipboard, &store, &settings, &reindex, &quit],
+    )?;
 
     let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?;
 
@@ -34,6 +38,10 @@ pub fn build_tray(app: &mut tauri::App) -> tauri::Result<()> {
             "store" => {
                 show_panel(app);
                 let _ = app.emit("panel:store", ());
+            }
+            "settings" => {
+                show_panel(app);
+                let _ = app.emit("panel:settings", ());
             }
             "reindex" => {
                 let handle = app.clone();
@@ -82,13 +90,30 @@ fn clipboard_watcher(app: AppHandle) {
         let Some(state) = app.try_state::<AppState>() else {
             continue;
         };
-        let Some(item) = state.db.insert_clipboard(&text) else {
+        let (enabled, retention_days, max_items) = state
+            .settings
+            .read()
+            .map(|s| {
+                (
+                    s.clipboard_enabled,
+                    s.clipboard_retention_days,
+                    s.clipboard_max_items,
+                )
+            })
+            .unwrap_or((true, 30, MAX_CLIPBOARD_ITEMS));
+        if !enabled {
+            continue;
+        }
+        let Some(item) = state
+            .db
+            .insert_clipboard_with_limits(&text, retention_days, max_items)
+        else {
             continue;
         };
 
         if let Ok(mut items) = state.clipboard.write() {
             items.insert(0, item);
-            items.truncate(MAX_CLIPBOARD_ITEMS);
+            items.truncate(max_items);
         }
 
         #[cfg(debug_assertions)]

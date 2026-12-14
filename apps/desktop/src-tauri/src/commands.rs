@@ -23,6 +23,8 @@ const MAX_ROW_ITEMS: usize = 30;
 pub struct Bootstrap {
     pub app_count: usize,
     pub version: &'static str,
+    pub theme: String,
+    pub idle_app_rows: u8,
 }
 
 #[derive(Serialize)]
@@ -44,9 +46,16 @@ pub fn set_panel_height(height: f64, app: AppHandle) {
 #[tauri::command]
 pub fn bootstrap(state: tauri::State<'_, AppState>) -> Bootstrap {
     let app_count = state.apps.read().map(|index| index.len()).unwrap_or(0);
+    let (theme, idle_app_rows) = state
+        .settings
+        .read()
+        .map(|s| (s.theme.clone(), s.idle_app_rows))
+        .unwrap_or_else(|_| ("system".to_owned(), 4));
     Bootstrap {
         app_count,
         version: env!("CARGO_PKG_VERSION"),
+        theme,
+        idle_app_rows,
     }
 }
 
@@ -65,12 +74,21 @@ pub async fn search(
 
     let is_empty_query = query.trim().is_empty();
 
-    // Non-search default view ("All" or "Apps"): show up to 4 rows (32) of
-    // most recently/frequently used applications to fill the idle panel.
+    let idle_app_limit = {
+        let state = app.state::<AppState>();
+        state
+            .settings
+            .read()
+            .map(|s| s.idle_app_limit())
+            .unwrap_or(MAX_IDLE_APP_GRID_ITEMS)
+    };
+
+    // Non-search default view ("All" or "Apps"): show configured rows (16/24/32)
+    // of most recently/frequently used applications to fill the idle panel.
     if is_empty_query && matches!(scope, Scope::All | Scope::Apps) {
         let state = app.state::<AppState>();
         let index = state.apps.read().map_err(|_| "索引不可用".to_owned())?;
-        return Ok(index.search("", MAX_IDLE_APP_GRID_ITEMS));
+        return Ok(index.search("", idle_app_limit));
     }
 
     let (app_items, mut row_items, include_files) = {
@@ -79,7 +97,7 @@ pub async fn search(
 
         let app_items = if matches!(scope, Scope::All | Scope::Apps) {
             let app_limit = if matches!(scope, Scope::Apps) {
-                MAX_IDLE_APP_GRID_ITEMS
+                idle_app_limit
             } else {
                 MAX_SEARCH_APP_GRID_ITEMS
             };
@@ -206,6 +224,10 @@ pub async fn execute(item_id: String, app: AppHandle) -> Result<(), String> {
     }
 
     match item_id.as_str() {
+        "cmd:settings" => {
+            let _ = app.emit("panel:settings", ());
+            Ok(())
+        }
         "cmd:plugin-store" => {
             let _ = app.emit("panel:store", ());
             Ok(())
@@ -261,7 +283,13 @@ fn strip_command_prefix(query: &str) -> Option<&str> {
 }
 
 fn command_items(query: &str) -> Vec<ResultItem> {
-    const COMMANDS: [(&str, &str, &str, &[&str]); 5] = [
+    const COMMANDS: [(&str, &str, &str, &[&str]); 6] = [
+        (
+            "cmd:settings",
+            "设置",
+            "命令 · 配置快捷键、外观、剪贴板、插件源与系统权限",
+            &["settings", "preferences", "config", "偏好设置", "快捷键"],
+        ),
         (
             "cmd:plugin-store",
             "插件商店",
@@ -309,7 +337,7 @@ fn command_items(query: &str) -> Vec<ResultItem> {
                 kind: ResultKind::Command,
                 title: (*title).to_owned(),
                 subtitle: (*subtitle).to_owned(),
-                hint: if *id == "cmd:plugin-store" {
+                hint: if matches!(*id, "cmd:plugin-store" | "cmd:settings") {
                     "进入 ↩".to_owned()
                 } else {
                     "执行 ↩".to_owned()

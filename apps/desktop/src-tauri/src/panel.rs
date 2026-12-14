@@ -1,4 +1,6 @@
-use tao_platform::activate_pid;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use tao_platform::{activate_pid, install_outside_click_monitor, remove_outside_click_monitor};
 use tauri::{
     AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow, Window,
     window::{Effect, EffectState, EffectsBuilder},
@@ -15,6 +17,8 @@ const MIN_PANEL_HEIGHT: f64 = 156.0;
 const MAX_PANEL_HEIGHT: f64 = 640.0;
 const DEFAULT_PANEL_SIZE: PhysicalSize<u32> = PhysicalSize::new(760, 520);
 const PANEL_CORNER_RADIUS: f64 = 16.0;
+
+static OUTSIDE_CLICK_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 tauri_panel! {
     panel!(LauncherPanel {
@@ -78,6 +82,80 @@ pub fn remember_panel_position(app: &AppHandle, window: &Window, position: Physi
     }
 }
 
+pub fn should_hide_on_blur(app: &AppHandle) -> bool {
+    if std::env::var_os("TAO_DEV_KEEP_OPEN").is_some() {
+        return false;
+    }
+    app.try_state::<AppState>()
+        .and_then(|state| state.settings.read().ok().map(|s| s.hide_on_blur))
+        .unwrap_or(true)
+}
+
+pub fn sync_outside_click_monitor(app: &AppHandle) {
+    let generation = OUTSIDE_CLICK_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let handle = app.clone();
+
+    let _ = app.run_on_main_thread(move || {
+        if OUTSIDE_CLICK_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        if !should_hide_on_blur(&handle) || !is_panel_visible(&handle) {
+            remove_outside_click_monitor();
+            return;
+        }
+
+        let click_handle = handle.clone();
+        install_outside_click_monitor(move |x, y| {
+            if !should_hide_on_blur(&click_handle) || !is_panel_visible(&click_handle) {
+                return;
+            }
+            if point_in_panel(&click_handle, x, y) {
+                return;
+            }
+            hide_panel_with_focus_policy(&click_handle, false);
+        });
+    });
+}
+
+fn disarm_outside_click_monitor(app: &AppHandle) {
+    let generation = OUTSIDE_CLICK_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = app.run_on_main_thread(move || {
+        if OUTSIDE_CLICK_GENERATION.load(Ordering::SeqCst) == generation {
+            remove_outside_click_monitor();
+        }
+    });
+}
+
+fn is_panel_visible(app: &AppHandle) -> bool {
+    app.get_webview_panel("main")
+        .map(|panel| panel.is_visible())
+        .or_else(|_| {
+            app.get_webview_window("main")
+                .map(|window| window.is_visible().unwrap_or(false))
+                .ok_or(tauri_nspanel::Error::PanelNotFound)
+        })
+        .unwrap_or(false)
+}
+
+fn point_in_panel(app: &AppHandle, x: f64, y: f64) -> bool {
+    let Ok(panel) = app.get_webview_panel("main") else {
+        return false;
+    };
+    let frame = panel.as_panel().frame();
+    point_in_rect(
+        x,
+        y,
+        frame.origin.x,
+        frame.origin.y,
+        frame.size.width,
+        frame.size.height,
+    )
+}
+
+fn point_in_rect(x: f64, y: f64, origin_x: f64, origin_y: f64, width: f64, height: f64) -> bool {
+    x >= origin_x && x <= origin_x + width && y >= origin_y && y <= origin_y + height
+}
+
 pub fn show_panel(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -96,15 +174,31 @@ pub fn show_panel(app: &AppHandle) {
         }
     }
 
+    sync_outside_click_monitor(app);
     let _ = app.emit("panel:shown", ());
 }
 
 pub fn hide_panel_with_focus_policy(app: &AppHandle, restore_focus: bool) {
+    disarm_outside_click_monitor(app);
+
+    if !is_panel_visible(app) {
+        return;
+    }
+
     if let Some(state) = app.try_state::<AppState>()
         && let Ok(mut active) = state.active_plugin.lock()
     {
         *active = None;
     }
+
+    let restore_pid = app.try_state::<FocusState>().and_then(|focus| {
+        if restore_focus {
+            focus.take()
+        } else {
+            focus.clear();
+            None
+        }
+    });
 
     match app.get_webview_panel("main") {
         Ok(panel) => panel.hide(),
@@ -117,15 +211,8 @@ pub fn hide_panel_with_focus_policy(app: &AppHandle, restore_focus: bool) {
 
     let _ = app.emit("panel:hidden", ());
 
-    let Some(focus) = app.try_state::<FocusState>() else {
-        return;
-    };
-    if restore_focus {
-        if let Some(pid) = focus.take() {
-            let _ = app.run_on_main_thread(move || activate_pid(pid));
-        }
-    } else {
-        focus.clear();
+    if let Some(pid) = restore_pid {
+        let _ = app.run_on_main_thread(move || activate_pid(pid));
     }
 }
 
@@ -153,17 +240,7 @@ pub fn resize_panel_height(app: &AppHandle, logical_height: f64) {
 }
 
 pub fn toggle_panel(app: &AppHandle) {
-    let visible = app
-        .get_webview_panel("main")
-        .map(|panel| panel.is_visible())
-        .or_else(|_| {
-            app.get_webview_window("main")
-                .map(|window| window.is_visible().unwrap_or(false))
-                .ok_or(tauri_nspanel::Error::PanelNotFound)
-        })
-        .unwrap_or(false);
-
-    if visible {
+    if is_panel_visible(app) {
         hide_panel_with_focus_policy(app, true);
     } else {
         show_panel(app);
@@ -255,4 +332,21 @@ fn position_panel(app: &AppHandle, window: &WebviewWindow) {
     let y = origin.y + y_offset.round() as i32;
 
     let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::point_in_rect;
+
+    #[test]
+    fn detects_points_inside_and_outside_panel_rect() {
+        assert!(point_in_rect(100.0, 200.0, 100.0, 200.0, 760.0, 520.0));
+        assert!(point_in_rect(480.0, 460.0, 100.0, 200.0, 760.0, 520.0));
+        assert!(point_in_rect(860.0, 720.0, 100.0, 200.0, 760.0, 520.0));
+
+        assert!(!point_in_rect(99.5, 460.0, 100.0, 200.0, 760.0, 520.0));
+        assert!(!point_in_rect(860.5, 460.0, 100.0, 200.0, 760.0, 520.0));
+        assert!(!point_in_rect(480.0, 199.5, 100.0, 200.0, 760.0, 520.0));
+        assert!(!point_in_rect(480.0, 720.5, 100.0, 200.0, 760.0, 520.0));
+    }
 }

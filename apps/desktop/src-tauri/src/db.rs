@@ -7,7 +7,7 @@ use tao_core::now_secs;
 
 pub const MAX_CLIPBOARD_ITEMS: usize = 500;
 pub const MAX_PLUGIN_STORAGE_QUOTA_BYTES: usize = 5 * 1024 * 1024;
-const CLIPBOARD_RETENTION_SECS: i64 = 30 * 24 * 60 * 60;
+const SECS_PER_DAY: i64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone)]
 pub struct ClipItem {
@@ -97,16 +97,13 @@ impl StorageDb {
         );
     }
 
-    pub fn load_clipboard(&self) -> Vec<ClipItem> {
-        let Ok(connection) = self.connection.lock() else {
-            return Vec::new();
-        };
+    fn query_clipboard_items(connection: &Connection, limit: usize) -> Vec<ClipItem> {
         let Ok(mut statement) = connection
             .prepare("SELECT id, text, created_at FROM clipboard_items ORDER BY id DESC LIMIT ?1")
         else {
             return Vec::new();
         };
-        let Ok(rows) = statement.query_map([MAX_CLIPBOARD_ITEMS as i64], |row| {
+        let Ok(rows) = statement.query_map([limit as i64], |row| {
             Ok(ClipItem {
                 id: row.get(0)?,
                 text: row.get(1)?,
@@ -119,8 +116,14 @@ impl StorageDb {
         rows.flatten().collect()
     }
 
-    pub fn insert_clipboard(&self, text: &str) -> Option<ClipItem> {
+    pub fn insert_clipboard_with_limits(
+        &self,
+        text: &str,
+        retention_days: u32,
+        max_items: usize,
+    ) -> Option<ClipItem> {
         let created_at = now_secs();
+        let max_items = max_items.max(1);
         let Ok(connection) = self.connection.lock() else {
             return None;
         };
@@ -144,23 +147,63 @@ impl StorageDb {
             .ok()?;
         let id = connection.last_insert_rowid();
 
-        let cutoff = created_at - CLIPBOARD_RETENTION_SECS;
-        let _ = connection.execute(
-            "DELETE FROM clipboard_items WHERE created_at < ?1",
-            params![cutoff],
-        );
-        let _ = connection.execute(
-            "DELETE FROM clipboard_items WHERE id NOT IN (
-               SELECT id FROM clipboard_items ORDER BY id DESC LIMIT ?1
-             )",
-            params![MAX_CLIPBOARD_ITEMS as i64],
-        );
+        Self::prune_clipboard_locked(&connection, created_at, retention_days, max_items);
 
         Some(ClipItem {
             id,
             text: text.to_owned(),
             created_at,
         })
+    }
+
+    pub fn prune_clipboard(&self, retention_days: u32, max_items: usize) -> Vec<ClipItem> {
+        let max_items = max_items.max(1);
+        let Ok(connection) = self.connection.lock() else {
+            return Vec::new();
+        };
+        Self::prune_clipboard_locked(&connection, now_secs(), retention_days, max_items);
+        Self::query_clipboard_items(&connection, max_items)
+    }
+
+    fn prune_clipboard_locked(
+        connection: &Connection,
+        now: i64,
+        retention_days: u32,
+        max_items: usize,
+    ) {
+        if retention_days > 0 {
+            let cutoff = now - i64::from(retention_days) * SECS_PER_DAY;
+            let _ = connection.execute(
+                "DELETE FROM clipboard_items WHERE created_at < ?1",
+                params![cutoff],
+            );
+        }
+        let _ = connection.execute(
+            "DELETE FROM clipboard_items WHERE id NOT IN (
+               SELECT id FROM clipboard_items ORDER BY id DESC LIMIT ?1
+             )",
+            params![max_items as i64],
+        );
+    }
+
+    pub fn clear_clipboard(&self) -> Result<(), &'static str> {
+        let Ok(connection) = self.connection.lock() else {
+            return Err("数据库不可用");
+        };
+        connection
+            .execute("DELETE FROM clipboard_items", [])
+            .map(|_| ())
+            .map_err(|_| "清空剪贴板历史失败")
+    }
+
+    pub fn clear_app_usage(&self) -> Result<(), &'static str> {
+        let Ok(connection) = self.connection.lock() else {
+            return Err("数据库不可用");
+        };
+        connection
+            .execute("DELETE FROM app_usage", [])
+            .map(|_| ())
+            .map_err(|_| "清除应用热度统计失败")
     }
 
     pub fn plugin_get(&self, plugin_id: &str, key: &str) -> Option<String> {
@@ -308,12 +351,22 @@ mod tests {
             Some(&(3, 1_700_000_000))
         );
 
-        assert!(db.insert_clipboard("hello").is_some());
-        assert!(db.insert_clipboard("hello").is_none());
-        assert!(db.insert_clipboard("world").is_some());
-        let clips = db.load_clipboard();
+        assert!(db.insert_clipboard_with_limits("hello", 30, 500).is_some());
+        assert!(db.insert_clipboard_with_limits("hello", 30, 500).is_none());
+        assert!(db.insert_clipboard_with_limits("world", 30, 500).is_some());
+        let clips = db.prune_clipboard(30, 500);
         assert_eq!(clips.len(), 2);
         assert_eq!(clips[0].text, "world");
+
+        let pruned = db.prune_clipboard(30, 1);
+        assert_eq!(pruned.len(), 1);
+        assert_eq!(pruned[0].text, "world");
+
+        assert!(db.clear_clipboard().is_ok());
+        assert!(db.prune_clipboard(30, 500).is_empty());
+
+        assert!(db.clear_app_usage().is_ok());
+        assert!(db.load_app_usage().is_empty());
 
         assert!(db.plugin_set("com.tao.json", "draft", "{}").is_ok());
         assert!(db.plugin_set("com.tao.json", "indent", "2").is_ok());

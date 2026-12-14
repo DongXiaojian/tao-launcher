@@ -57,6 +57,8 @@ pub struct AppState {
     pub active_plugin: Mutex<Option<String>>,
     pub store_cache: Mutex<Option<crate::plugin_store::StoreCache>>,
     pub store_inflight: Mutex<HashSet<String>>,
+    pub settings: RwLock<crate::settings::AppSettings>,
+    pub shortcuts: Mutex<crate::settings::ActiveShortcuts>,
 }
 
 pub fn reload_plugins(state: &AppState) -> usize {

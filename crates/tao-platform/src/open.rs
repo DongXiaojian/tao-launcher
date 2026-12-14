@@ -14,6 +14,13 @@ pub fn open_path(path: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Open macOS System Settings directly on the Accessibility privacy pane.
+pub fn open_accessibility_settings() -> std::io::Result<()> {
+    open_external_url(
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+    )
+}
+
 /// Open an `http://` or `https://` URL in the system default browser.
 pub fn open_external_url(url: &str) -> std::io::Result<()> {
     let status = Command::new("/usr/bin/open").arg(url).status()?;

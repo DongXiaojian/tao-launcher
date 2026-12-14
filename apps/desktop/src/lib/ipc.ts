@@ -10,6 +10,8 @@ import type {
   PluginSessionInfo,
   Scope,
   SearchResult,
+  SettingsPatch,
+  SettingsSnapshot,
   StoreCatalogResponse,
   StoreConfig,
   StorePluginItem,
@@ -81,6 +83,26 @@ export function uninstallStorePlugin(
   clearData = false,
 ): Promise<void> {
   return invoke("plugin_store_uninstall", { pluginId, clearData });
+}
+
+export function fetchSettings(): Promise<SettingsSnapshot> {
+  return invoke<SettingsSnapshot>("settings_get");
+}
+
+export function updateSettings(patch: SettingsPatch): Promise<SettingsSnapshot> {
+  return invoke<SettingsSnapshot>("settings_update", { patch });
+}
+
+export function openAccessibilitySettings(): Promise<void> {
+  return invoke("settings_open_accessibility");
+}
+
+export function clearClipboardHistory(): Promise<SettingsSnapshot> {
+  return invoke<SettingsSnapshot>("settings_clear_clipboard");
+}
+
+export function resetAppUsageStats(): Promise<SettingsSnapshot> {
+  return invoke<SettingsSnapshot>("settings_reset_usage");
 }
 
 export function createEventRegistry() {

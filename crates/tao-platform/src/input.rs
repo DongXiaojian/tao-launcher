@@ -19,10 +19,21 @@ unsafe extern "C" {
     fn IsSecureEventInputEnabled() -> u8;
 }
 
+/// Whether macOS Accessibility permission has been granted to this process.
+#[cfg(target_os = "macos")]
+pub fn is_accessibility_trusted() -> bool {
+    unsafe { AXIsProcessTrusted() != 0 }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_accessibility_trusted() -> bool {
+    false
+}
+
 /// Whether Accessibility is granted and Secure Event Input is not active.
 #[cfg(target_os = "macos")]
 pub fn can_simulate_paste() -> bool {
-    let trusted = unsafe { AXIsProcessTrusted() != 0 };
+    let trusted = is_accessibility_trusted();
     let secure_input = unsafe { IsSecureEventInputEnabled() != 0 };
     trusted && !secure_input
 }

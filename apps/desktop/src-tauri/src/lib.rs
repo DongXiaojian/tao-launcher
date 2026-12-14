@@ -5,6 +5,7 @@ mod plugin_archive;
 mod plugin_broker;
 mod plugin_protocol;
 mod plugin_store;
+mod settings;
 mod state;
 mod tray;
 
@@ -15,19 +16,18 @@ use std::sync::{Mutex, RwLock};
 use tao_plugin_host::{PLUGIN_PROTOCOL_SCHEME, PluginRegistry};
 use tao_search::AppIndex;
 use tauri::{Emitter, Manager, WindowEvent};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 use crate::db::StorageDb;
 use crate::panel::{
-    configure_panel, hide_panel_with_focus_policy, remember_panel_position, show_panel,
-    toggle_panel,
+    configure_panel, hide_panel_with_focus_policy, remember_panel_position, should_hide_on_blur,
+    show_panel, toggle_panel,
 };
+use crate::settings::{ActiveShortcuts, AppSettings, apply_initial_shortcuts};
 use crate::state::{AppState, FocusState, PanelState};
 use crate::tray::{build_tray, start_background_workers};
 
 pub fn run() {
-    let launcher_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Space);
-    let clipboard_shortcut = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyV);
     let dev_show = std::env::var_os("TAO_DEV_SHOW").is_some();
 
     tauri::Builder::default()
@@ -42,9 +42,19 @@ pub fn run() {
                     if event.state() != ShortcutState::Pressed {
                         return;
                     }
-                    if shortcut == &launcher_shortcut {
+                    let (launcher, clipboard) = app
+                        .try_state::<AppState>()
+                        .and_then(|state| {
+                            state
+                                .shortcuts
+                                .lock()
+                                .ok()
+                                .map(|s| (s.launcher, s.clipboard))
+                        })
+                        .unwrap_or((None, None));
+                    if launcher == Some(*shortcut) {
                         toggle_panel(app);
-                    } else if shortcut == &clipboard_shortcut {
+                    } else if clipboard == Some(*shortcut) {
                         show_panel(app);
                         let _ = app.emit("panel:scope", "clipboard");
                     }
@@ -67,6 +77,11 @@ pub fn run() {
             plugin_store::plugin_store_set_registry_url,
             plugin_store::plugin_store_install,
             plugin_store::plugin_store_uninstall,
+            settings::settings_get,
+            settings::settings_update,
+            settings::settings_open_accessibility,
+            settings::settings_clear_clipboard,
+            settings::settings_reset_usage,
         ])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
@@ -78,10 +93,14 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db = StorageDb::open(&data_dir.join("tao.sqlite3"))?;
+            let app_settings = AppSettings::load(&db);
 
             let mut app_index = AppIndex::scan();
             app_index.apply_usage(&db.load_app_usage());
-            let clipboard = db.load_clipboard();
+            let clipboard = db.prune_clipboard(
+                app_settings.clipboard_retention_days,
+                app_settings.clipboard_max_items,
+            );
 
             let user_plugin_dir = data_dir.join("plugins");
             std::fs::create_dir_all(&user_plugin_dir)?;
@@ -124,6 +143,8 @@ pub fn run() {
                 active_plugin: Mutex::new(None),
                 store_cache: Mutex::new(None),
                 store_inflight: Mutex::new(HashSet::new()),
+                settings: RwLock::new(app_settings.clone()),
+                shortcuts: Mutex::new(ActiveShortcuts::default()),
             });
 
             start_background_workers(app.handle());
@@ -134,12 +155,7 @@ pub fn run() {
                 .expect("main window should exist");
             configure_panel(&window)?;
 
-            if let Err(error) = app.global_shortcut().register(launcher_shortcut) {
-                eprintln!("Tao: failed to register Option+Space: {error}");
-            }
-            if let Err(error) = app.global_shortcut().register(clipboard_shortcut) {
-                eprintln!("Tao: failed to register Option+Shift+V: {error}");
-            }
+            apply_initial_shortcuts(app.handle(), &app_settings);
 
             if dev_show {
                 show_panel(app.handle());
@@ -155,7 +171,7 @@ pub fn run() {
                 WindowEvent::Moved(position) => {
                     remember_panel_position(window.app_handle(), window, *position);
                 }
-                WindowEvent::Focused(false) if !dev_show => {
+                WindowEvent::Focused(false) if should_hide_on_blur(window.app_handle()) => {
                     hide_panel_with_focus_policy(window.app_handle(), false);
                 }
                 _ => {}

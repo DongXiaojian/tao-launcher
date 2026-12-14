@@ -188,8 +188,12 @@ pub fn plugin_store_set_registry_url(
     url: Option<String>,
     app: AppHandle,
 ) -> Result<String, String> {
+    apply_registry_url(&app, url.as_deref())
+}
+
+pub(crate) fn apply_registry_url(app: &AppHandle, raw_url: Option<&str>) -> Result<String, String> {
     let state = app.state::<AppState>();
-    let trimmed = url.as_deref().map(str::trim).unwrap_or("");
+    let trimmed = raw_url.map(str::trim).unwrap_or("");
 
     if trimmed.is_empty() {
         state
@@ -208,7 +212,7 @@ pub fn plugin_store_set_registry_url(
         *cache = None;
     }
 
-    Ok(resolve_registry_url(&app))
+    Ok(resolve_registry_url(app))
 }
 
 #[tauri::command]
@@ -316,7 +320,7 @@ pub fn plugin_store_uninstall(
     Ok(())
 }
 
-fn resolve_registry_url(app: &AppHandle) -> String {
+pub(crate) fn resolve_registry_url(app: &AppHandle) -> String {
     let state = app.state::<AppState>();
     if let Some(saved) = state.db.setting_get(SETTING_REGISTRY_URL) {
         let trimmed = saved.trim();
