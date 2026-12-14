@@ -1,7 +1,9 @@
 //! Tao v1 native plugin host: manifest loading, multi-root discovery, asset
 //! resolution, fuzzy search, declared-permission checks and network allowlists.
 
-use std::collections::HashMap;
+mod matcher;
+
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -9,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use tao_core::{ResultItem, ResultKind};
 use tao_search::fuzzy_text_score;
 use url::Url;
+
+pub use matcher::PluginMatchRule;
 
 pub const PLUGIN_PROTOCOL_SCHEME: &str = "taoplugin";
 pub const MAX_STORAGE_KEY_BYTES: usize = 256;
@@ -54,6 +58,8 @@ pub struct PluginManifest {
     #[serde(default)]
     pub keywords: Vec<String>,
     #[serde(default)]
+    pub matches: Vec<PluginMatchRule>,
+    #[serde(default)]
     pub permissions: Vec<String>,
     #[serde(default)]
     pub permission_reasons: HashMap<String, String>,
@@ -73,6 +79,7 @@ pub struct InstalledPlugin {
     pub entry_url: String,
     pub icon_url: Option<String>,
     pub requested_height: u32,
+    pub(crate) compiled_matches: Vec<matcher::CompiledMatchRule>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,6 +175,7 @@ impl PluginRegistry {
                     hint: "进入 ↩".to_owned(),
                     icon: plugin.icon_url.clone(),
                     score,
+                    match_type: None,
                 })
             })
             .collect();
@@ -181,6 +189,60 @@ impl PluginRegistry {
         });
         matches.truncate(limit);
         matches
+    }
+
+    /// Infer the most relevant installed plugins for a content query (such as a
+    /// math expression, JSON payload, IP/CIDR block, URL, color, or English text
+    /// when `allow_weak` is true). Plugins already listed in `excluded_ids` are
+    /// skipped to avoid duplicate rows.
+    pub fn infer(
+        &self,
+        query: &str,
+        allow_weak: bool,
+        excluded_ids: &HashSet<String>,
+        limit: usize,
+    ) -> Vec<ResultItem> {
+        let trimmed = query.trim();
+        if trimmed.is_empty() || limit == 0 {
+            return Vec::new();
+        }
+
+        let detected = matcher::DetectedIntents::detect(trimmed, allow_weak);
+
+        let mut inferred: Vec<ResultItem> = self
+            .plugins
+            .iter()
+            .filter(|plugin| !excluded_ids.contains(&plugin.manifest.id))
+            .filter_map(|plugin| {
+                let outcome = matcher::match_plugin_intent(
+                    &plugin.manifest,
+                    &plugin.compiled_matches,
+                    trimmed,
+                    &detected,
+                    allow_weak,
+                )?;
+                Some(ResultItem {
+                    id: format!("plugin:{}", plugin.manifest.id),
+                    kind: ResultKind::Plugin,
+                    title: plugin.manifest.name.clone(),
+                    subtitle: format!("智能推荐 · {}", outcome.label),
+                    hint: "带入输入 ↩".to_owned(),
+                    icon: plugin.icon_url.clone(),
+                    score: outcome.score,
+                    match_type: Some(outcome.match_type),
+                })
+            })
+            .collect();
+
+        inferred.sort_by(|left, right| {
+            right
+                .score
+                .partial_cmp(&left.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| left.title.cmp(&right.title))
+        });
+        inferred.truncate(limit);
+        inferred
     }
 
     /// Resolve a relative asset path inside an installed plugin directory,
@@ -408,6 +470,7 @@ pub fn validate_plugin_dir(dir: &Path) -> Result<InstalledPlugin, String> {
         .height
         .unwrap_or(DEFAULT_PLUGIN_HEIGHT)
         .clamp(MIN_PLUGIN_HEIGHT, MAX_PLUGIN_HEIGHT);
+    let compiled_matches = matcher::compile_match_rules(&manifest.matches);
 
     Ok(InstalledPlugin {
         manifest,
@@ -415,6 +478,7 @@ pub fn validate_plugin_dir(dir: &Path) -> Result<InstalledPlugin, String> {
         entry_url,
         icon_url,
         requested_height,
+        compiled_matches,
     })
 }
 
@@ -663,5 +727,10 @@ mod tests {
                 .check_permission("com.tao.json-format", "network")
                 .is_err()
         );
+
+        let inferred = registry.infer(r#"{"hello":"tao","count":2}"#, false, &HashSet::new(), 4);
+        assert_eq!(inferred.len(), 1);
+        assert_eq!(inferred[0].id, "plugin:com.tao.json-format");
+        assert_eq!(inferred[0].match_type.as_deref(), Some("json"));
     }
 }

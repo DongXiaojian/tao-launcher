@@ -54,6 +54,7 @@ const resultsContentEl = ref<HTMLDivElement | null>(null);
 const footerEl = ref<HTMLElement | null>(null);
 const pluginView = ref<PluginSessionInfo | null>(null);
 const pluginInitialQuery = ref("");
+const pluginMatchType = ref<string | null>(null);
 const storeView = ref(false);
 const settingsView = ref(false);
 const themePreference = ref<ThemeMode>("system");
@@ -143,6 +144,13 @@ const orderedItems = computed(() => [
   ...fileItems.value,
   ...otherItems.value,
 ]);
+
+const pluginSectionTitle = computed(() =>
+  pluginItems.value.length > 0 &&
+  pluginItems.value.every((item) => Boolean(item.matchType))
+    ? "推荐插件"
+    : "插件",
+);
 
 const otherSectionTitle = computed(() => {
   if (otherItems.value.length === 0) return "";
@@ -359,14 +367,18 @@ function clearQuery() {
   nextTick(focusInput);
 }
 
-async function openPlugin(pluginId: string) {
+async function openPlugin(
+  pluginId: string,
+  initialQuery = "",
+  matchType: string | null = null,
+) {
   const sequence = ++pluginSequence;
-  const initial = stripCommandPrefix(query.value).trim();
   const session = await openPluginSession(pluginId);
   if (sequence !== pluginSequence) return;
   storeView.value = false;
   settingsView.value = false;
-  pluginInitialQuery.value = initial;
+  pluginInitialQuery.value = initialQuery;
+  pluginMatchType.value = matchType;
   lastPanelHeight = session.requestedHeight;
   pluginView.value = session;
 }
@@ -421,6 +433,8 @@ function onPluginResize(height: number) {
 function teardownPlugin() {
   pluginSequence += 1;
   pluginView.value = null;
+  pluginInitialQuery.value = "";
+  pluginMatchType.value = null;
 }
 
 function closePlugin() {
@@ -456,7 +470,11 @@ async function activateSelected(index = selected.value) {
       const pluginId = item.id.startsWith("plugin:")
         ? item.id.slice("plugin:".length)
         : item.id;
-      await openPlugin(pluginId);
+      const inferredMatchType = item.matchType ?? null;
+      const payload = inferredMatchType
+        ? stripCommandPrefix(query.value).trim()
+        : "";
+      await openPlugin(pluginId, payload, inferredMatchType);
       return;
     }
 
@@ -817,7 +835,7 @@ onUnmounted(() => {
           aria-label="插件"
         >
           <div class="section-header">
-            <span class="section-title">插件</span>
+            <span class="section-title">{{ pluginSectionTitle }}</span>
             <span class="section-header-right">
               <button
                 class="section-action"
@@ -954,6 +972,7 @@ onUnmounted(() => {
       :key="pluginView.id"
       :plugin="pluginView"
       :initial-query="pluginInitialQuery"
+      :match-type="pluginMatchType"
       :theme="resolvedTheme"
       @close="closePlugin"
       @resize="onPluginResize"

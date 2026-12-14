@@ -200,6 +200,15 @@ function onHideOnBlurToggle() {
   );
 }
 
+function onSmartPluginInferenceToggle() {
+  if (!snapshot.value) return;
+  const next = !snapshot.value.settings.smartPluginInference;
+  void patchSettings(
+    { smartPluginInference: next },
+    next ? "已开启智能推断插件" : "已关闭智能推断插件",
+  );
+}
+
 function onClipboardToggle() {
   if (!snapshot.value) return;
   const next = !snapshot.value.settings.clipboardEnabled;
@@ -586,6 +595,24 @@ onUnmounted(() => {
                   {{ rows }} 行
                 </button>
               </div>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-info">
+                <span class="settings-label">智能推断插件</span>
+                <span class="settings-desc">输入算式、JSON、IP 网段或英文等内容时，自动推荐最相关的已安装插件</span>
+              </div>
+              <button
+                class="settings-switch"
+                :class="{ 'is-on': snapshot.settings.smartPluginInference }"
+                type="button"
+                role="switch"
+                :aria-checked="snapshot.settings.smartPluginInference"
+                :disabled="saving"
+                @click="onSmartPluginInferenceToggle"
+              >
+                <span class="settings-switch-knob" />
+              </button>
             </div>
 
             <div class="settings-row">

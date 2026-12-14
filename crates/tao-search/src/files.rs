@@ -124,6 +124,7 @@ pub fn search_files(query: &str, limit: usize) -> Vec<ResultItem> {
             hint: "打开 ↩".to_owned(),
             icon: None,
             score: 500.0 - items.len() as f64,
+            match_type: None,
         });
 
         if items.len() >= limit {

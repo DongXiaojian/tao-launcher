@@ -61,6 +61,8 @@ pub struct AppSettings {
     #[serde(default = "default_true")]
     pub hide_on_blur: bool,
     #[serde(default = "default_true")]
+    pub smart_plugin_inference: bool,
+    #[serde(default = "default_true")]
     pub clipboard_enabled: bool,
     #[serde(default = "default_clipboard_retention_days")]
     pub clipboard_retention_days: u32,
@@ -76,6 +78,7 @@ impl Default for AppSettings {
             theme: default_theme(),
             idle_app_rows: default_idle_app_rows(),
             hide_on_blur: true,
+            smart_plugin_inference: true,
             clipboard_enabled: true,
             clipboard_retention_days: default_clipboard_retention_days(),
             clipboard_max_items: default_clipboard_max_items(),
@@ -142,6 +145,7 @@ pub struct SettingsPatch {
     pub theme: Option<String>,
     pub idle_app_rows: Option<u8>,
     pub hide_on_blur: Option<bool>,
+    pub smart_plugin_inference: Option<bool>,
     pub clipboard_enabled: Option<bool>,
     pub clipboard_retention_days: Option<u32>,
     pub clipboard_max_items: Option<usize>,
@@ -232,6 +236,10 @@ pub fn settings_update(patch: SettingsPatch, app: AppHandle) -> Result<SettingsS
     {
         next.hide_on_blur = hide_on_blur;
         hide_on_blur_changed = true;
+    }
+
+    if let Some(smart) = patch.smart_plugin_inference {
+        next.smart_plugin_inference = smart;
     }
 
     if let Some(enabled) = patch.clipboard_enabled {
@@ -475,6 +483,7 @@ mod tests {
             theme: "neon".to_owned(),
             idle_app_rows: 9,
             hide_on_blur: false,
+            smart_plugin_inference: false,
             clipboard_enabled: false,
             clipboard_retention_days: 15,
             clipboard_max_items: 9999,
@@ -486,15 +495,17 @@ mod tests {
         assert_eq!(settings.idle_app_rows, 4);
         assert_eq!(settings.idle_app_limit(), 32);
         assert!(!settings.hide_on_blur);
+        assert!(!settings.smart_plugin_inference);
         assert_eq!(settings.clipboard_retention_days, 30);
         assert_eq!(settings.clipboard_max_items, 1000);
         assert!(!settings.clipboard_enabled);
     }
 
     #[test]
-    fn defaults_hide_on_blur_true_for_legacy_json() {
+    fn defaults_new_boolean_flags_true_for_legacy_json() {
         let parsed: AppSettings = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
         assert!(parsed.hide_on_blur);
+        assert!(parsed.smart_plugin_inference);
         assert_eq!(parsed.theme, "dark");
     }
 }

@@ -13,6 +13,7 @@ export interface TaoContext {
   apiVersion: number;
   theme: TaoTheme;
   initialQuery: string;
+  matchType: string | null;
 }
 
 export interface TaoHttpFetchInit {
@@ -229,6 +230,7 @@ function installBrowserBindings() {
       theme,
       initialQuery:
         typeof data.initialQuery === "string" ? data.initialQuery : "",
+      matchType: typeof data.matchType === "string" ? data.matchType : null,
     };
     currentContext = ctx;
     applyTheme(theme);

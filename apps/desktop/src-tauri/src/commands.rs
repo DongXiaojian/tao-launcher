@@ -1,4 +1,5 @@
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::path::Path;
 use std::time::Duration;
 
@@ -74,13 +75,13 @@ pub async fn search(
 
     let is_empty_query = query.trim().is_empty();
 
-    let idle_app_limit = {
+    let (idle_app_limit, smart_plugin_inference) = {
         let state = app.state::<AppState>();
         state
             .settings
             .read()
-            .map(|s| s.idle_app_limit())
-            .unwrap_or(MAX_IDLE_APP_GRID_ITEMS)
+            .map(|s| (s.idle_app_limit(), s.smart_plugin_inference))
+            .unwrap_or((MAX_IDLE_APP_GRID_ITEMS, true))
     };
 
     // Non-search default view ("All" or "Apps"): show configured rows (16/24/32)
@@ -107,18 +108,36 @@ pub async fn search(
         };
 
         let mut row_items = Vec::new();
-        if matches!(scope, Scope::All | Scope::Commands) {
-            row_items.extend(command_items(&query));
-        }
+        let cmd_items = if matches!(scope, Scope::All | Scope::Commands) {
+            command_items(&query)
+        } else {
+            Vec::new()
+        };
+        let has_cmd_matches = !cmd_items.is_empty();
+        row_items.extend(cmd_items);
+
         if matches!(scope, Scope::All | Scope::Plugins)
             && let Ok(plugins) = state.plugins.read()
         {
             let plugin_scope = matches!(scope, Scope::Plugins);
-            row_items.extend(plugins.search(
-                &query,
-                plugin_scope,
-                if plugin_scope { 20 } else { 6 },
-            ));
+            let direct_plugins =
+                plugins.search(&query, plugin_scope, if plugin_scope { 20 } else { 6 });
+            let has_direct_plugins = !direct_plugins.is_empty();
+
+            if smart_plugin_inference && !is_empty_query {
+                let excluded_ids: HashSet<String> = direct_plugins
+                    .iter()
+                    .filter_map(|item| item.id.strip_prefix("plugin:").map(str::to_owned))
+                    .collect();
+                let allow_weak = if plugin_scope {
+                    !has_direct_plugins
+                } else {
+                    app_items.is_empty() && !has_direct_plugins && !has_cmd_matches
+                };
+                row_items.extend(plugins.infer(&query, allow_weak, &excluded_ids, 4));
+            }
+
+            row_items.extend(direct_plugins);
         }
         if matches!(scope, Scope::All | Scope::Clipboard) {
             let clip_scope = matches!(scope, Scope::Clipboard);
@@ -344,6 +363,7 @@ fn command_items(query: &str) -> Vec<ResultItem> {
                 },
                 icon: None,
                 score,
+                match_type: None,
             })
         })
         .collect()
@@ -392,6 +412,7 @@ fn clipboard_items(
                 hint: "粘贴 ↩".to_owned(),
                 icon: None,
                 score: 460.0 - index as f64,
+                match_type: None,
             }
         })
         .collect()

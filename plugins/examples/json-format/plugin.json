@@ -9,6 +9,9 @@
   "entry": "index.html",
   "icon": "icon.svg",
   "keywords": ["json", "format", "格式化", "美化", "压缩", "校验"],
+  "matches": [
+    { "type": "json", "label": "格式化 / 校验 JSON" }
+  ],
   "permissions": ["storage", "clipboard.read", "clipboard.write"],
   "permissionReasons": {
     "clipboard.read": "一键读取剪贴板中的 JSON 文本",

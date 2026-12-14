@@ -15,6 +15,7 @@ const HANDSHAKE_TIMEOUT_MS = 5_000;
 const props = defineProps<{
   plugin: PluginSessionInfo;
   initialQuery: string;
+  matchType?: string | null;
   theme: "light" | "dark";
 }>();
 
@@ -110,6 +111,7 @@ function onFrameLoad() {
       apiVersion: 1,
       theme: props.theme,
       initialQuery: props.initialQuery,
+      matchType: props.matchType ?? null,
     },
     "*",
     [channel.port2],

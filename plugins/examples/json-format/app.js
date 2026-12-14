@@ -130,7 +130,12 @@ transform("pretty", false);
 inputEl.focus();
 
 void (async () => {
-  await tao.ready();
+  const ctx = await tao.ready();
+  if (ctx.initialQuery && ctx.initialQuery.trim()) {
+    inputEl.value = ctx.initialQuery;
+    transform("pretty", true);
+    return;
+  }
   const saved = await tao.storage.get(DRAFT_KEY);
   if (typeof saved === "string" && saved.trim()) {
     inputEl.value = saved;

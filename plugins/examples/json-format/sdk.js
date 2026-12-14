@@ -116,6 +116,7 @@ function installBrowserBindings() {
             apiVersion: typeof data.apiVersion === "number" ? data.apiVersion : 1,
             theme,
             initialQuery: typeof data.initialQuery === "string" ? data.initialQuery : "",
+            matchType: typeof data.matchType === "string" ? data.matchType : null,
         };
         currentContext = ctx;
         applyTheme(theme);

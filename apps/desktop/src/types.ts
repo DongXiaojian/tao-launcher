@@ -16,6 +16,7 @@ export interface SearchResult {
   hint: string;
   icon: string | null;
   score: number;
+  matchType?: string | null;
 }
 
 export interface PluginSessionInfo {
@@ -84,6 +85,7 @@ export interface AppSettings {
   theme: ThemeMode;
   idleAppRows: number;
   hideOnBlur: boolean;
+  smartPluginInference: boolean;
   clipboardEnabled: boolean;
   clipboardRetentionDays: number;
   clipboardMaxItems: number;
@@ -95,6 +97,7 @@ export interface SettingsPatch {
   theme?: ThemeMode;
   idleAppRows?: number;
   hideOnBlur?: boolean;
+  smartPluginInference?: boolean;
   clipboardEnabled?: boolean;
   clipboardRetentionDays?: number;
   clipboardMaxItems?: number;

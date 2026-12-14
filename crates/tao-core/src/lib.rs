@@ -26,6 +26,11 @@ pub struct ResultItem {
     /// should use its generic type glyph.
     pub icon: Option<String>,
     pub score: f64,
+    /// Present when a plugin result was surfaced via smart content-intent
+    /// inference rather than direct name/keyword search (e.g. `"math"`,
+    /// `"json"`, `"cidr"`, `"english"`, `"regex"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]

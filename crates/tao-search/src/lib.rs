@@ -76,6 +76,7 @@ impl AppEntry {
             hint: "打开 ↩".to_owned(),
             icon: self.icon.clone(),
             score,
+            match_type: None,
         }
     }
 }
